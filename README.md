@@ -1,6 +1,6 @@
 # Scrito
 
-Convierte texto o PDF en páginas escritas a mano con tu propia letra. Es una sola página web (`index.html`), sin servidor ni instalación.
+Reescribe con tu propia letra el texto de fotos de hojas ya escritas. Es una sola página web (`index.html`), sin servidor ni instalación.
 
 ## Qué hace
 
@@ -12,12 +12,6 @@ Convierte texto o PDF en páginas escritas a mano con tu propia letra. Es una so
 - La plantilla ajusta el umbral a cada casilla, así que también capta bolígrafo flojo o lápiz.
 
 Se pueden guardar varias variantes por carácter. Las tildes, la ñ y la diéresis se componen solas si faltan.
-
-**Documento**: escribe o importa PDF, DOCX o TXT; las páginas se crean solas.
-- Papel blanco, rayado, cuadriculado o pergamino.
-- Imperfección, color de tinta, tamaño, interlineado, grosor, inclinación y espaciado.
-- Botones de formato encima del texto y una guía de formato desplegable.
-- Descarga en JPG (botón junto a la vista previa y en cada página), PDF, PNG, SVG y G-code (para plotter; solo letras dibujadas en pantalla).
 
 ### Etiquetas de formato
 
@@ -35,7 +29,9 @@ Por defecto todo se escribe en azul. Las etiquetas se pueden combinar, por ejemp
 
 También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro`, `Color_Rojo`, `Resaltar`, `Subrayar`, `Negrita`, `Recuadro`. Siguen funcionando `# título`, `## subtítulo`, `**color**`, `==resaltado==` y `> recuadro`. Un paréntesis normal, como (este), se escribe tal cual.
 
-**Foto final**: sube una o varias fotos de la hoja ya escrita.
+**Foto**: sube una o varias fotos de la hoja ya escrita. Escribe el texto nuevo (o importa un PDF, DOCX o TXT) y se escribe sobre los renglones.
+- Si el texto no cabe en una hoja, sigue en otra foto distinta del banco, sin repetir. Flechas para pasar de hoja; JPG y PNG se descargan hoja a hoja y el PDF lleva todas.
+- **Igualar las letras que salieron demasiado grandes** (activado por defecto): si una letra quedó mucho más grande que las de su tipo (minúsculas, con palo, con cola, mayúsculas o números), se reduce un poco al escribir.
 - Detecta la hoja y su inclinación (también la que queda dentro del recorte) y endereza los renglones.
 - Borra la escritura conservando el papel, la luz y los renglones o la cuadrícula.
 - Escribe el texto nuevo con tu letra sobre los mismos renglones, siguiendo su inclinación y curvatura, con el color de tinta de la foto.
@@ -76,21 +72,21 @@ La pestaña **Guía** tiene un resumen compacto de todas las etiquetas (texto, a
 - Cada letra sale con su propio tamaño, giro y grosor (y cada palabra con su propia inclinación y presión), para que no parezca una tipografía.
 - **Espaciado** irregular entre letras y palabras (algunas casi se tocan, otras quedan más separadas).
 - **Tinta irregular**: en algunas letras el final del trazo se aclara como si se levantara el boli, y otras salen entrecortadas como si se acabara la tinta.
-- Todo se regula en "Variación de las letras" (Tamaño, Giro, Grosor, Espaciado, Tinta irregular), en Documento y en Foto final. A 0 cada efecto se desactiva.
+- Todo se regula en "Variación de las letras" (Tamaño, Giro, Grosor, Espaciado, Tinta irregular), en Foto. A 0 cada efecto se desactiva.
 - Varias versiones de cada letra: "Guardar otra versión" al dibujar, varias plantillas rellenas subidas a la vez, o la misma letra varias veces al escanear apuntes. Al escribir se alterna entre versiones sin repetir la misma dos veces seguidas. Cada letra muestra cuántas versiones tiene.
 
 ### Ajustes guardados
 
-Todos los ajustes se guardan solos: los del documento, los de Foto final (borrado, tamaño, márgenes, desenfoque, tinta, foto al azar, vista...), los de Mi letra y los de G-code. En claude.ai también se sincronizan con tu cuenta.
+Todos los ajustes se guardan solos: los de Foto (borrado, tamaño, márgenes, desenfoque, tinta, foto al azar, vista...) y los de Mi letra. En claude.ai también se sincronizan con tu cuenta.
 
-**Mis documentos**: todo se guarda solo mientras escribes (texto, ajustes, letra elegida y texto de Foto final).
-- Nuevo, Duplicar, buscar, abrir y eliminar documentos.
-- Copia de seguridad: exporta o importa tus letras, documentos y ajustes en un archivo `.json` para pasarlos a otro dispositivo.
+**Mis textos** (en Guardados): el texto de Foto se guarda solo mientras escribes, con su nombre y la letra elegida.
+- Nuevo, Duplicar, buscar, abrir y eliminar textos.
+- Copia de seguridad: exporta o importa tus letras, textos y ajustes en un archivo `.json` para pasarlos a otro dispositivo.
 
 ## Uso
 
 Abre `index.html` en el navegador o publícalo con GitHub Pages (Settings → Pages → rama `main`, carpeta raíz): quedará en `https://drac311.github.io/scrito/`.
 
-Todo se procesa en tu navegador. Tu letra, los documentos y las fotos se guardan en el almacenamiento local del navegador (IndexedDB); no se suben a ningún servidor.
+Todo se procesa en tu navegador. Tu letra, los textos y las fotos se guardan en el almacenamiento local del navegador (IndexedDB); no se suben a ningún servidor.
 
 Librerías cargadas bajo demanda desde cdnjs: jsPDF (PDF), pdf.js (importar PDF), mammoth (importar DOCX) y JSZip (exportar varias páginas). Tipografías de Google Fonts (Caveat y Figtree).
