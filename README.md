@@ -32,7 +32,8 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 **Foto**: sube una o varias fotos de la hoja ya escrita. Escribe el texto nuevo (o importa un PDF, DOCX o TXT) y se escribe sobre los renglones.
 - Si el texto no cabe en una hoja, sigue en otra foto distinta del banco, sin repetir. Flechas para pasar de hoja; JPG y PNG se descargan hoja a hoja y el PDF lleva todas.
 - **Letras unidas**: en algunas palabras las letras se enlazan con un trazo, como si no se levantara el boli. Se regula en Más ajustes, Variación de las letras.
-- Los ajustes principales (tamaño, grosor, renglones) están a la vista; el resto está en **Más ajustes**.
+- **Espacio entre palabras** ajustable, con variación entre palabras (en Más ajustes, por defecto un poco).
+- Los ajustes principales (tamaño, grosor, renglones, espacio entre palabras) están a la vista; el resto está en **Más ajustes**.
 - **Igualar las letras que salieron demasiado grandes** (activado por defecto): si una letra quedó mucho más grande que las de su tipo (minúsculas, con palo, con cola, mayúsculas o números), se reduce un poco al escribir.
 - Detecta la hoja y su inclinación (también la que queda dentro del recorte) y endereza los renglones.
 - Borra la escritura conservando el papel, la luz y los renglones o la cuadrícula.
