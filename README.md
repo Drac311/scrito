@@ -7,7 +7,9 @@ Réplica de [Autoscrito](https://autoscrito.com): convierte texto o PDF en pági
 **Mi letra**: digitaliza tu letra de tres formas.
 - Dibujando cada carácter en la pantalla (se guarda como trazo vectorial).
 - Con una plantilla A4 imprimible: la rellenas, le haces una foto y se detectan las 4 marcas de las esquinas.
-- Escaneando apuntes que ya tengas: se detecta cada letra y le asignas el carácter (tocándola o pegando el texto en orden). La foto se endereza sola.
+- Escaneando apuntes que ya tengas: escribes lo que pone en la foto, línea por línea, y la app localiza cada letra guiándose por ese texto. Funciona con letra fea, torcida, pegada o con trazos rotos: separa letras unidas por los puntos con menos tinta, une trozos rotos, usa la altura de cada letra (b, d, l, t suben; g, p, y bajan) y el tamaño esperado de cada una. Las dudosas salen en naranja y no se guardan hasta que las confirmes. La foto se endereza sola.
+- **Ordenar mi letra**: iguala tamaños y apoya todas las letras en el renglón (con opción de deshacer).
+- La plantilla ajusta el umbral a cada casilla, así que también capta bolígrafo flojo o lápiz.
 
 Se pueden guardar varias variantes por carácter. Las tildes, la ñ y la diéresis se componen solas si faltan.
 
@@ -15,7 +17,7 @@ Se pueden guardar varias variantes por carácter. Las tildes, la ñ y la diéres
 - Papel blanco, rayado, cuadriculado o pergamino.
 - Imperfección, color de tinta, tamaño, interlineado, grosor, inclinación y espaciado.
 - Botones de formato encima del texto y una guía de formato desplegable.
-- Exporta a PDF, PNG, SVG y G-code (para plotter; solo letras dibujadas en pantalla).
+- Descarga en JPG (botón junto a la vista previa y en cada página), PDF, PNG, SVG y G-code (para plotter; solo letras dibujadas en pantalla).
 
 ### Etiquetas de formato
 
@@ -39,7 +41,7 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 - Escribe el texto nuevo con tu letra sobre los mismos renglones, siguiendo su inclinación y curvatura, con el color de tinta de la foto.
 - **Generar resultado** elige una de tus fotos al azar (si hay varias) y una variación nueva de la letra.
 - Esquinas y pinceladas (borrar/proteger) se guardan por foto.
-- Descarga en JPG, PNG o PDF.
+- Al terminar, aviso «¡Listo!» con botón para descargar en JPG (también PNG o PDF).
 
 ### Actividades
 
@@ -53,9 +55,18 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 
 ### Análisis sintáctico (cajitas)
 
-`(Syntax: [SN Sujeto: [Det: El] [N: perro]] [SV Predicado: [NV: come] [CD: huesos]].)` escribe la oración y debajo dibuja cajitas a mano (un poco torcidas) con cada función; las pequeñas arriba y las grandes debajo. `(Syntax_Brackets: ...)` usa corchetes en lugar de cajas. En Documento hay un apartado para construirlo tocando las palabras, sin escribir corchetes.
+`(Syntax: [SN Sujeto: [Det: El] [N: perro]] [SV Predicado: [NV: come] [CD: huesos]].)` escribe la oración y debajo dibuja cajitas a mano (un poco torcidas) con cada función; las pequeñas arriba y las grandes debajo. `(Syntax_Brackets: ...)` usa corchetes en lugar de cajas. Se escribe directamente en el texto; el botón **Sintaxis** añade una plantilla para empezar.
 
 La pestaña **Guía** tiene la explicación completa de todos los formatos, actividades y sintaxis, con un botón para copiarla (por ejemplo, para pegarla en un asistente de IA y que escriba apuntes ya con formato).
+
+### Letra natural
+
+- Cada letra sale con su propio tamaño, giro y grosor (y cada palabra con su propia inclinación y presión), para que no parezca una tipografía. Se regula en "Variación de las letras" (Tamaño, Giro, Grosor), tanto en Documento como en Foto final.
+- Varias versiones de cada letra: "Guardar otra versión" al dibujar, varias plantillas rellenas subidas a la vez, o la misma letra varias veces al escanear apuntes. Al escribir se alterna entre versiones sin repetir la misma dos veces seguidas. Cada letra muestra cuántas versiones tiene.
+
+### Ajustes guardados
+
+Todos los ajustes se guardan solos: los del documento, los de Foto final (borrado, tamaño, márgenes, desenfoque, tinta, foto al azar, vista...), los de Mi letra y los de G-code. En claude.ai también se sincronizan con tu cuenta.
 
 **Mis documentos**: todo se guarda solo mientras escribes (texto, ajustes, letra elegida y texto de Foto final).
 - Nuevo, Duplicar, buscar, abrir y eliminar documentos.
