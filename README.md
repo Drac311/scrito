@@ -14,8 +14,24 @@ Se pueden guardar varias variantes por carácter. Las tildes, la ñ y la diéres
 **Documento**: escribe o importa PDF, DOCX o TXT; las páginas se crean solas.
 - Papel blanco, rayado, cuadriculado o pergamino.
 - Imperfección, color de tinta, tamaño, interlineado, grosor, inclinación y espaciado.
-- `# Título`, `## Subtítulo`, `**color**`, `==resaltado==` y `> recuadro`.
+- Botones de formato encima del texto y una guía de formato desplegable.
 - Exporta a PDF, PNG, SVG y G-code (para plotter; solo letras dibujadas en pantalla).
+
+### Etiquetas de formato
+
+Por defecto todo se escribe en azul. Las etiquetas se pueden combinar, por ejemplo `(Title: (Color_Red: Tema 5))`.
+
+| Etiqueta | Resultado |
+|---|---|
+| `(Title: Mi título)` | Título grande, centrado y subrayado |
+| `(Subtitle: Apartado)` | Subtítulo a la izquierda |
+| `(Center: texto)` / `(Right: texto)` | Línea centrada o alineada a la derecha |
+| `(Color_Black: Hola)` | Otro color: Black, Blue, Red, Green, Purple, Orange, Pink, Gray, Brown, Yellow, Cyan o un código (`Color_#C62828`) |
+| `(Highlight: texto)` | Resaltado amarillo |
+| `(Underline: texto)` / `(Bold: texto)` | Subrayado o trazo más grueso |
+| `(Box: texto)` | Recuadro (varias líneas seguidas comparten recuadro) |
+
+También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro`, `Color_Rojo`, `Resaltar`, `Subrayar`, `Negrita`, `Recuadro`. Siguen funcionando `# título`, `## subtítulo`, `**color**`, `==resaltado==` y `> recuadro`. Un paréntesis normal, como (este), se escribe tal cual.
 
 **Foto final**: sube una o varias fotos de la hoja ya escrita.
 - Detecta la hoja y su inclinación (también la que queda dentro del recorte) y endereza los renglones.
@@ -25,7 +41,9 @@ Se pueden guardar varias variantes por carácter. Las tildes, la ñ y la diéres
 - Esquinas y pinceladas (borrar/proteger) se guardan por foto.
 - Descarga en JPG, PNG o PDF.
 
-**Guardados**: documentos guardados con nombre.
+**Mis documentos**: todo se guarda solo mientras escribes (texto, ajustes, letra elegida y texto de Foto final).
+- Nuevo, Duplicar, buscar, abrir y eliminar documentos.
+- Copia de seguridad: exporta o importa tus letras y documentos en un archivo `.json` para pasarlos a otro dispositivo.
 
 ## Uso
 
