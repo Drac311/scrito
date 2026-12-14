@@ -41,6 +41,22 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 - Esquinas y pinceladas (borrar/proteger) se guardan por foto.
 - Descarga en JPG, PNG o PDF.
 
+### Actividades
+
+| Etiqueta | Resultado |
+|---|---|
+| `(Activity: enunciado)` | Ejercicio numerado (1, 2, 3...) con el número en un círculo; `(Activity_5: ...)` para elegir el número |
+| `(Blank)` / `(Blank: 15)` | Hueco para rellenar |
+| `(Check: opción)` / `(Checked: opción)` | Casilla vacía o marcada |
+| `(Options: a \| b \| c)` | Opciones en fila: a) b) c) |
+| `(Arrow)` | Flecha dibujada a mano |
+
+### Análisis sintáctico (cajitas)
+
+`(Syntax: [SN Sujeto: [Det: El] [N: perro]] [SV Predicado: [NV: come] [CD: huesos]].)` escribe la oración y debajo dibuja cajitas a mano (un poco torcidas) con cada función; las pequeñas arriba y las grandes debajo. `(Syntax_Brackets: ...)` usa corchetes en lugar de cajas. En Documento hay un apartado para construirlo tocando las palabras, sin escribir corchetes.
+
+La pestaña **Guía** tiene la explicación completa de todos los formatos, actividades y sintaxis, con un botón para copiarla (por ejemplo, para pegarla en un asistente de IA y que escriba apuntes ya con formato).
+
 **Mis documentos**: todo se guarda solo mientras escribes (texto, ajustes, letra elegida y texto de Foto final).
 - Nuevo, Duplicar, buscar, abrir y eliminar documentos.
 - Copia de seguridad: exporta o importa tus letras y documentos en un archivo `.json` para pasarlos a otro dispositivo.

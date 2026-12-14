@@ -69,6 +69,7 @@ input[type=color]{width:44px;height:40px;border:1px solid var(--line);border-rad
     <button data-t="doc" role="tab">Documento</button>
     <button data-t="foto" role="tab">Foto final</button>
     <button data-t="letra" role="tab">Mi letra</button>
+    <button data-t="guia" role="tab">Guía</button>
     <button data-t="guardados" role="tab">Guardados</button>
   </nav>
 </claude-header>
@@ -96,6 +97,16 @@ input[type=color]{width:44px;height:40px;border:1px solid var(--line);border-rad
 .fmt button{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:6px 10px;min-height:38px;font-size:14px;font-weight:600}
 .fmt .cl{width:34px;padding:0;position:relative}
 .fmt .cl i{display:block;width:18px;height:18px;border-radius:50%;margin:auto;border:1px solid #0003}
+.chips2{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chips2 button{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:6px 10px;min-height:40px;font-size:16px}
+.chips2 button.sel{background:var(--band);color:#fff;border-color:var(--band)}
+.labs{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 10px}
+.labs button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:4px 9px;min-height:36px;font-size:14px;font-weight:600}
+.labs button:disabled{opacity:.4}
+.grps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.grps span{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:3px 4px 3px 9px;font-size:14px}
+.grps button{border:0;background:transparent;color:var(--red);font-weight:700;min-width:30px;min-height:30px;font-size:16px}
+.synprev{width:100%;background:#fdfdfb;border-radius:8px;border:1px solid var(--line);margin:10px 0;display:block}
 .guide{font-size:14px;margin-top:8px}.guide summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px}
 .guide table{width:100%;border-collapse:collapse;margin-top:6px}.guide td{padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}
 .guide code{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:13px}
@@ -140,9 +151,25 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
             <tr><td><code>(Highlight: texto)</code></td><td>Resaltado amarillo.</td></tr>
             <tr><td><code>(Underline: texto)</code> <code>(Bold: texto)</code></td><td>Subrayado o trazo más grueso.</td></tr>
             <tr><td><code>(Box: texto)</code></td><td>Recuadro. Varias líneas seguidas con Box van en el mismo recuadro.</td></tr>
+            <tr><td><code>(Activity: enunciado)</code></td><td>Ejercicio numerado con círculo.</td></tr>
+            <tr><td><code>(Blank)</code> <code>(Check: opción)</code> <code>(Options: a | b)</code> <code>(Arrow)</code></td><td>Hueco, casilla, opciones a) b) c) y flecha.</td></tr>
+            <tr><td><code>(Syntax: [SN Sujeto: El perro] [SV Predicado: ladra])</code></td><td>Análisis sintáctico con cajitas. Más fácil con el apartado de abajo.</td></tr>
           </table>
+          <p class="note"><a href="#guia">Ver la guía completa y copiarla</a></p>
           <p class="note">Se pueden combinar: <code>(Title: (Color_Red: Tema 5))</code>. También valen en español: Título, Subtítulo, Centro, Derecha, Color_Negro, Resaltar, Subrayar, Negrita, Recuadro.</p>
         </details>
+      </div>
+      <div class="card" id="synCard">
+        <h3>Análisis sintáctico (cajitas)</h3>
+        <p class="note" style="margin-top:0">1. Escribe la oración. 2. Toca la primera y la última palabra de un trozo. 3. Elige qué es. Empieza por las cajas pequeñas y luego las grandes.</p>
+        <input type="text" id="synSent" placeholder="El perro de mi vecino come huesos." aria-label="Oración para analizar">
+        <div class="chips2" id="synWords"></div>
+        <div class="labs" id="synLabs"></div>
+        <div class="row"><input type="text" id="synLab" placeholder="Otra etiqueta (por ejemplo: CC Lugar)" aria-label="Etiqueta personalizada" style="flex:1 1 180px"><button class="btn sm" id="synAdd">Añadir caja</button></div>
+        <div class="grps" id="synGroups"></div>
+        <div class="row" style="margin-top:8px"><div class="seg" id="synStyle"><button data-v="box">Cajitas</button><button data-v="br">Corchetes</button></div><label class="chk">Color <select id="synCol" style="width:auto"><option value="">Tinta</option><option value="Black">Negro</option><option value="Red">Rojo</option><option value="Green">Verde</option><option value="Purple">Morado</option><option value="Orange">Naranja</option></select></label></div>
+        <canvas id="synPrev" class="synprev" aria-label="Vista previa del análisis"></canvas>
+        <div class="row"><button class="btn pri" id="synIns">Insertar en el texto</button><button class="btn sm" id="synCopy">Copiar etiqueta</button><button class="btn sm" id="synClr">Empezar de nuevo</button></div>
       </div>
       <div class="card">
         <h3>Papel y tinta</h3>
@@ -386,6 +413,104 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
 .item small{color:var(--mute);display:block}
 .item.cur{border-color:var(--band);box-shadow:inset 4px 0 0 var(--band)}
 </style>
+<!-- ============ GUÍA ============ -->
+<style>
+.gtxt{white-space:pre-wrap;font:15px/1.6 Figtree,system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:0;max-width:78ch;overflow-wrap:anywhere}
+.gbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;position:sticky;top:76px;z-index:5;background:var(--bg);padding:6px 0}
+@media(max-width:640px){.gbar{top:0}}
+</style>
+<section data-view="guia">
+  <p class="lead">Guía de formatos, actividades y sintaxis</p>
+  <p class="sub">Todo lo que puedes escribir en el texto para dar formato. Cópiala entera para tenerla a mano o para pegarla en un asistente de IA y que te escriba los apuntes ya con formato.</p>
+  <div class="gbar"><button class="btn pri" id="gCopy">Copiar texto</button><button class="btn" id="gTry">Probar el ejemplo en Documento</button></div>
+  <pre class="gtxt" id="gTxt">GUÍA DE FORMATO DE AUTOSCRITO
+
+Autoscrito convierte texto en páginas escritas a mano. El formato se indica con etiquetas entre paréntesis: (Nombre: contenido). Todo lo que no lleve etiqueta se escribe normal, en tinta azul. Un paréntesis corriente, como (este), se escribe tal cual. Las etiquetas se pueden meter unas dentro de otras.
+
+1. FORMATOS DE TEXTO
+
+(Title: Tema 3: La célula)
+  Título grande, centrado en la página y subrayado. Va solo en su línea.
+
+(Subtitle: Partes de la célula)
+  Subtítulo un poco más grande, a la izquierda.
+
+(Center: texto)
+  Línea centrada.
+
+(Right: 14 de diciembre)
+  Línea alineada a la derecha (útil para la fecha o el nombre).
+
+(Color_Black: texto)
+  Escribe en otro color. Colores: Black, Blue, Red, Green, Purple, Orange, Pink, Gray, Brown, Yellow, Cyan. También un código: (Color_#C62828: texto). Por defecto todo es azul.
+
+(Highlight: texto)
+  Resaltado con fosforito amarillo.
+
+(Underline: texto)
+  Subrayado a mano.
+
+(Bold: texto)
+  Trazo más grueso (como negrita).
+
+(Box: texto)
+  Recuadro dibujado a mano. Varias líneas seguidas que empiecen por (Box: ...) van en el mismo recuadro.
+
+Ejemplos combinados:
+  (Title: (Color_Red: Tema 5))
+  La (Highlight: mitocondria) produce (Color_Black: energía).
+  (Box: (Center: Muy importante))
+
+2. ACTIVIDADES
+
+(Activity: Enunciado del ejercicio)
+  Ejercicio numerado automáticamente (1, 2, 3...) con el número rodeado por un círculo. Para elegir el número: (Activity_5: Enunciado).
+
+(Blank)
+  Hueco para rellenar: una línea en blanco. Más largo o más corto: (Blank: 15) o (Blank: 5).
+
+(Check: opción)
+  Casilla vacía seguida de la opción.
+
+(Checked: opción)
+  Casilla marcada.
+
+(Options: perro | gato | ratón)
+  Opciones en fila: a) perro  b) gato  c) ratón.
+
+(Arrow)
+  Flecha dibujada a mano, por ejemplo: Causa (Arrow) consecuencia.
+
+Ejemplo:
+  (Activity: Completa: La capital de Francia es (Blank).)
+  (Activity: Marca la respuesta correcta:)
+  (Check: Verdadero) (Checked: Falso)
+
+3. ANÁLISIS SINTÁCTICO (CAJITAS)
+
+(Syntax: oración con grupos entre corchetes)
+  Escribe la oración y, debajo, dibuja cajitas a mano con su función. Cada grupo va entre corchetes con su etiqueta: [Etiqueta: palabras]. Los grupos se meten unos dentro de otros: las cajas pequeñas quedan arriba, pegadas a las palabras, y las grandes debajo. Las líneas salen un poco torcidas, como hechas a mano.
+
+Ejemplo:
+  (Syntax: [SN Sujeto: [Det: El] [N: perro] [CN: de mi vecino]] [SV Predicado: [NV: come] [CD: huesos]].)
+
+(Syntax_Brackets: ...)
+  Igual, pero con corchetes (líneas con las puntas hacia arriba) en lugar de cajas cerradas.
+
+Color de una caja: pon el color en la etiqueta, por ejemplo [(Color_Red: SN Sujeto): El perro].
+Cada análisis va solo en su línea. Si la oración es muy larga, se hace más pequeña para que quepa.
+
+4. TAMBIÉN EN ESPAÑOL Y ATAJOS
+
+Título, Subtítulo, Centro, Derecha, Color_Negro, Color_Rojo, Color_Verde, Color_Azul, Resaltar, Subrayar, Negrita, Recuadro, Actividad, Hueco, Casilla, Marcada, Opciones, Flecha, Sintaxis, Sintaxis_Corchetes.
+Atajos: # Título a la izquierda, ## Subtítulo, **texto** en el color de acento, ==texto== resaltado, &gt; al empezar la línea para recuadro.
+
+5. CONSEJO
+
+Puedes pegar esta guía en un asistente de IA y pedirle, por ejemplo: «Escríbeme los apuntes del tema de la fotosíntesis usando este formato, con un título, subtítulos, palabras clave resaltadas y tres actividades al final». Copia su respuesta y pégala en Documento.
+</pre>
+</section>
+
 <section data-view="guardados">
   <p class="lead">Mis documentos</p>
   <p class="sub" id="gWhere"></p>
@@ -530,26 +655,48 @@ function drawG(ctx,g,col,pen,r,imp,bd){
 const COLORS={black:'#1b1b1b',negro:'#1b1b1b',blue:'ink',azul:'ink',red:'#c62828',rojo:'#c62828',green:'#1b7f3b',verde:'#1b7f3b',purple:'#6a1b9a',morado:'#6a1b9a',violet:'#6a1b9a',violeta:'#6a1b9a',orange:'#e65100',naranja:'#e65100',pink:'#d81b60',rosa:'#d81b60',gray:'#5f6368',grey:'#5f6368',gris:'#5f6368',brown:'#6d4c41',marron:'#6d4c41',yellow:'#c79100',amarillo:'#c79100',cyan:'#0288d1',celeste:'#0288d1',lightblue:'#0288d1',darkblue:'#0d1b6b',azuloscuro:'#0d1b6b',white:'#ffffff',blanco:'#ffffff'};
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const TAGRE=/^\(\s*([A-Za-zÀ-ÿ]+(?:_[#A-Za-z0-9À-ÿ]+)?)\s*:\s?/;
-const BLK={title:'title',titulo:'title',subtitle:'sub',subtitulo:'sub',center:'center',centro:'center',centrar:'center',centrado:'center',centered:'center',right:'right',derecha:'right',box:'box',recuadro:'box'};
-const INL={highlight:'hl',resaltar:'hl',resaltado:'hl',underline:'ul',subrayar:'ul',subrayado:'ul',bold:'b',negrita:'b'};
+const BLK={title:'title',titulo:'title',subtitle:'sub',subtitulo:'sub',center:'center',centro:'center',centrar:'center',centrado:'center',centered:'center',right:'right',derecha:'right',box:'box',recuadro:'box',syntax:'syn',sintaxis:'syn',analisis:'syn',syntax_boxes:'syn',sintaxis_cajas:'syn',syntax_brackets:'synbr',syntax_lines:'synbr',sintaxis_corchetes:'synbr',sintaxis_lineas:'synbr'};
+const INL={highlight:'hl',resaltar:'hl',resaltado:'hl',underline:'ul',subrayar:'ul',subrayado:'ul',bold:'b',negrita:'b',check:'chk',casilla:'chk',checked:'chkon',marcada:'chkon',marcado:'chkon',options:'opt',opciones:'opt'};
 function tagInfo(name){const n=norm(name);
   if(/^colou?r_/.test(n)){const c=n.slice(n.indexOf('_')+1).replace(/\s/g,''),hx=c.replace('#','');if(/^([0-9a-f]{6}|[0-9a-f]{3})$/.test(hx)&&!(c in COLORS))return{k:'col',v:'#'+hx};return c in COLORS?{k:'col',v:COLORS[c]}:null}
+  const am=/^(activity|actividad|exercise|ejercicio)(?:_(\d+))?$/.exec(n);if(am)return{k:'blk',v:'act',num:am[2]?+am[2]:null};
   if(INL[n])return{k:INL[n]};if(BLK[n])return{k:'blk',v:BLK[n]};return null}
 function matchParen(s,i){let d=0;for(let j=i;j<s.length;j++){if(s[j]==='(')d++;else if(s[j]===')'){d--;if(!d)return j}}return -1}
+function matchBr(s,i){let d=0;for(let j=i;j<s.length;j++){if(s[j]==='[')d++;else if(s[j]===']'){d--;if(!d)return j}}return -1}
+function splitTop(s,ch){const out=[];let d=0,b=0,cur='';for(const c of s){if(c==='(')d++;else if(c===')')d--;else if(c==='[')b++;else if(c===']')b--;if(c===ch&&!d&&!b){out.push(cur);cur=''}else cur+=c}out.push(cur);return out}
+const SPEC=/^\(\s*(blank|hueco|espacio|arrow|flecha)\s*(?::\s*(\d+)\s*)?\)/i;
 function inl(s,st={}){const out=[];let buf='';const push=()=>{if(buf){out.push({s:buf,...st});buf=''}};
   for(let i=0;i<s.length;){
-    if(s[i]==='('){const m=TAGRE.exec(s.slice(i));if(m){const t=tagInfo(m[1]),j=matchParen(s,i);if(t&&j>0){push();const ns={...st};if(t.k==='col')ns.col=t.v;else if(t.k==='hl')ns.hl=1;else if(t.k==='ul')ns.ul=1;else if(t.k==='b')ns.b=1;out.push(...inl(s.slice(i+m[0].length,j),ns));i=j+1;continue}}}
+    if(s[i]==='('){const sp=SPEC.exec(s.slice(i));if(sp){push();const k=norm(sp[1]);out.push({...st,s:'',sp:k==='arrow'||k==='flecha'?'arrow':'blank',n:sp[2]?+sp[2]:null});i+=sp[0].length;continue}
+      const m=TAGRE.exec(s.slice(i));if(m){const t=tagInfo(m[1]),j=matchParen(s,i);if(t&&j>0){push();const inner=s.slice(i+m[0].length,j),ns={...st};
+        if(t.k==='chk'||t.k==='chkon'){out.push({...st,s:'',sp:'chk',on:t.k==='chkon'});out.push(...inl(inner,ns))}
+        else if(t.k==='opt'){splitTop(inner,'|').forEach((it,n)=>{if(n)out.push({...st,s:'',sp:'gap'});out.push({...st,s:String.fromCharCode(97+n%26)+') '});out.push(...inl(it.trim(),ns))})}
+        else{if(t.k==='col')ns.col=t.v;else if(t.k==='hl')ns.hl=1;else if(t.k==='ul')ns.ul=1;else if(t.k==='b')ns.b=1;out.push(...inl(inner,ns))}
+        i=j+1;continue}}}
     if(s.startsWith('**',i)){const j=s.indexOf('**',i+2);if(j>i+2){push();out.push(...inl(s.slice(i+2,j),{...st,col:'acc'}));i=j+2;continue}}
     if(s.startsWith('==',i)){const j=s.indexOf('==',i+2);if(j>i+2){push();out.push(...inl(s.slice(i+2,j),{...st,hl:1}));i=j+2;continue}}
     buf+=s[i];i++}
   push();return out}
-function lineKind(raw){let t=raw.trim();const set=new Set();
+/* análisis sintáctico: [Etiqueta: palabras [Sub: ...]] */
+function parseSyn(src){const words=[],groups=[];let maxD=0;
+  const flush=txt=>{const out=[];let cur=null;for(const run of inl(txt)){if(run.sp){continue}for(const part of run.s.split(/(\s+)/)){if(!part)continue;if(/^\s+$/.test(part)){cur=null;continue}if(!cur){cur={runs:[]};out.push(cur)}cur.runs.push({...run,s:part})}}
+    for(const w of out)words.push(w);return out.length};
+  function rec(s,depth){let first=-1,last=-1,buf='';const take=()=>{const n0=words.length,n=flush(buf);buf='';if(n){if(first<0)first=n0;last=words.length-1}};
+    for(let i=0;i<s.length;){if(s[i]==='['){const j=matchBr(s,i);if(j<0){buf+=s[i];i++;continue}take();const inner=s.slice(i+1,j),parts=splitTop(inner,':');const label=parts.length>1?parts[0].trim():'',content=parts.length>1?parts.slice(1).join(':'):inner;
+        const r2=rec(content,depth+1);if(r2.first>=0){groups.push({a:r2.first,b:r2.last,depth,label:inl(label)});maxD=Math.max(maxD,depth);if(first<0)first=r2.first;last=r2.last}i=j+1;continue}
+      buf+=s[i];i++}
+    take();return{first,last}}
+  rec(src,1);for(const g of groups)g.row=maxD-g.depth+1;return{words,groups,rows:maxD}}
+function lineKind(raw){let t=raw.trim();const set=new Set();let num=null;
   if(/^#\s/.test(t)){set.add('title');set.add('left');t=t.replace(/^#\s+/,'')}else if(/^##\s/.test(t)){set.add('sub');t=t.replace(/^##\s+/,'')}else if(/^>\s?/.test(t)){set.add('box');t=t.replace(/^>\s?/,'')}
-  for(let k=0;k<6;k++){const m=TAGRE.exec(t);if(!m)break;const ti=tagInfo(m[1]);if(!ti||ti.k!=='blk')break;const j=matchParen(t,0);if(j!==t.length-1)break;set.add(ti.v);t=t.slice(m[0].length,j).trim()}
-  const kind=set.has('title')?'title':set.has('sub')?'sub':'p',align=set.has('right')?'r':set.has('center')||(kind==='title'&&!set.has('left'))?'c':'l';
-  return{kind,align,box:set.has('box'),runs:inl(t)}}
+  for(let k=0;k<6;k++){const m=TAGRE.exec(t);if(!m)break;const ti=tagInfo(m[1]);if(!ti||ti.k!=='blk')break;const j=matchParen(t,0);if(j!==t.length-1)break;
+    if(ti.v==='syn'||ti.v==='synbr')return{kind:'syn',style:ti.v==='synbr'?'br':'box',tree:parseSyn(t.slice(m[0].length,j))};
+    if(ti.v==='act'){set.add('act');num=ti.num}else set.add(ti.v);t=t.slice(m[0].length,j).trim()}
+  const kind=set.has('title')?'title':set.has('sub')?'sub':set.has('act')?'act':'p',align=set.has('right')?'r':set.has('center')||(kind==='title'&&!set.has('left'))?'c':'l';
+  return{kind,align,box:set.has('box'),runs:inl(t),num}}
 function parseDoc(t){const bl=[];for(const raw of t.replace(/\r/g,'').split('\n')){if(!raw.trim()){bl.push({t:'blank'});continue}const k=lineKind(raw);
-  if(k.box){const p=bl[bl.length-1];if(p&&p.t==='box')p.lines.push(k);else bl.push({t:'box',lines:[k]})}else bl.push({t:k.kind,align:k.align,runs:k.runs})}return bl}
+  if(k.kind==='syn'){bl.push({t:'syn',style:k.style,tree:k.tree});continue}
+  if(k.box){const p=bl[bl.length-1];if(p&&p.t==='box')p.lines.push(k);else bl.push({t:'box',lines:[k]})}else bl.push({t:k.kind,align:k.align,runs:k.runs,num:k.num})}return bl}
 /* geo: {lineAt(p,i)->{y,x0,x1,yAt?}|null, single, U, lh} */
 function layout(text,prof,geo,o){
   const r=mulberry(o.seed||1),imp=o.imp,U=geo.U,pages=[],colOf=c=>!c||c==='ink'?o.ink:c==='acc'?o.acc:c;
@@ -586,13 +733,34 @@ function layout(text,prof,geo,o){
     mk('u',wd.ul,()=>({t:'ul',x0,x1:x,y:Y(x0)+yoff+U*.22,col:wd.col,U,sd:(r()*1e9)|0}));
     for(const k of['h','u'])if(span[k])span[k].yb=Y(span[k].x1)+yoff+(k==='u'?U*.22:0)}
   function space(mult){if(lineHasText)x+=U*(.38+(r()-.5)*.08*imp)*mult}
+  function obj(w,make){if(stop){over++;return}if(lineHasText&&x+w>L.x1){nl();if(stop){over++;return}}if(!lineHasText)lineAlign=curAlign;const x0=x,d=make(x0,Y(x0)+yoff);if(d){d.sd=(r()*1e9)|0;page().decos.push(d)}lineHasText=true;x+=w;span.h=span.u=null}
+  function special(run,mult,base){const col=colOf(run.col||base),u=U*mult;
+    if(run.sp==='blank'){const w=u*.5*(run.n||10);obj(w,(x0,y)=>({t:'blank',x0,x1:x0+w,y:y+u*.06,yb:Y(x0+w)+yoff+u*.06,col,U:u}));x+=u*.15}
+    else if(run.sp==='arrow'){const w=u*1.3;obj(w,(x0,y)=>({t:'arr',x0:x0+u*.1,x1:x0+w-u*.15,y:y-u*.28,col,U:u}));x+=u*.2}
+    else if(run.sp==='chk'){const w=u*.92;obj(w,(x0,y)=>({t:'chk',x0,x1:x0+u*.68,y,on:run.on,col,U:u}));x+=u*.12}
+    else if(run.sp==='gap'){if(lineHasText)x+=u*1.1}}
   function runs(rs,mult,indent,base,extra){
-    for(const run of rs){const st=extra?{...run,...extra}:run;for(const pt of run.s.split(/( )/)){if(!pt)continue;if(pt===' '){space(mult);continue}place(word([...pt],mult,st,indent,base))}}}
+    for(const run of rs){const st=extra?{...run,...extra}:run;if(run.sp){special(st,mult,base);continue}for(const pt of run.s.split(/( )/)){if(!pt)continue;if(pt===' '){space(mult);continue}place(word([...pt],mult,st,indent,base))}}}
+  let actN=0;
+  function synBlock(b){const T=b.tree,lh=geo.lh;if(!T.words.length)return;let m=1,px,ws,lab,tot;
+    const SPG={a:0,k:'sp'},mkW=(rs,mm)=>{const gl=[];for(const run of rs)for(const ch of run.s){if(/\s/.test(ch)){if(gl.length&&!gl[gl.length-1].sp)gl.push({g:{...SPG,a:.4},sc:mm,sp:1});continue}const g=pick(prof,ch,r);gl.push({g,sc:mm*(1+(r()-.5)*.1*imp),col:colOf(run.col||'ink'),b:!!run.b})}let w=0;for(const q of gl)w+=q.g.a*q.sc*U+(q.sp?0:o.ls*U);return{gl,w}};
+    const build=()=>{ws=T.words.map(w=>mkW(w.runs,m));lab=T.groups.map(g=>mkW(g.label,m*.72));px=[];let xx=0;ws.forEach((w,i)=>{const pun=i&&/^[.,;:!?…)»”]+$/.test(T.words[i].runs.map(q=>q.s).join(''));if(pun)xx-=U*m*.38;px.push(xx);xx+=w.w+U*m*.45});
+      const order=T.groups.map((g,i)=>i).sort((a2,b2)=>T.groups[a2].row-T.groups[b2].row);
+      for(const gi of order){const g=T.groups[gi],span=px[g.b]+ws[g.b].w-px[g.a],need=lab[gi].w+U*m*.55;if(span<need){const d=(need-span)/2;for(let i=g.a;i<px.length;i++)px[i]+=d;for(let i=g.b+1;i<px.length;i++)px[i]+=d}}
+      tot=px[px.length-1]+ws[ws.length-1].w};
+    build();const avail=L.x1-L.x0-U*.5;for(let k=0;k<3&&tot>avail;k++){m*=avail/tot*.98;build()}
+    lineAlign='l';lineHasText=true;const X0=L.x0+U*.25,y0line=L;
+    ws.forEach((w,i)=>{let xx=X0+px[i];for(const q of w.gl){if(q.sp){xx+=q.g.a*q.sc*U;continue}const y=Y(xx)+yoff+(r()-.5)*U*.05*imp,ww=q.g.a*q.sc*U;page().items.push({g:q.g,x:xx,y,w:ww,s:q.sc*U,rot:(r()-.5)*.07*imp,sk:o.slant,col:q.col,al:1-r()*.18*imp,sd:(r()*1e9)|0,pw:q.b?1.7:1});xx+=ww+o.ls*U}});
+    for(let row=1;row<=T.rows;row++){nl();if(stop){over+=T.groups.filter(g=>g.row>=row).length;return}lineHasText=true;
+      T.groups.forEach((g,gi)=>{if(g.row!==row)return;const gx0=X0+px[g.a]-U*m*.2,gx1=X0+px[g.b]+ws[g.b].w+U*m*.2,col=lab[gi].gl.find(q=>q.col!==o.ink)?.col||o.ink;
+        page().decos.push(b.style==='br'?{t:'sbr',x0:gx0,x1:gx1,y0:Y(gx0)-lh*.92,y0b:Y(gx1)-lh*.92,y1:Y(gx0)-lh*.62,y1b:Y(gx1)-lh*.62,col,U:U*m,sd:(r()*1e9)|0}
+          :{t:'sbox',x0:gx0,x1:gx1,y0:Y(gx0)-lh*.86,y0b:Y(gx1)-lh*.86,y1:Y(gx0)+lh*.1,y1b:Y(gx1)+lh*.1,col,U:U*m,sd:(r()*1e9)|0});
+        let xx=(gx0+gx1)/2-lab[gi].w/2;const lift=b.style==='br'?lh*.02:lh*.16;for(const q of lab[gi].gl){if(q.sp){xx+=q.g.a*q.sc*U;continue}const ww=q.g.a*q.sc*U;page().items.push({g:q.g,x:xx,y:Y(xx)+yoff-lift+(r()-.5)*U*.04*imp,w:ww,s:q.sc*U,rot:(r()-.5)*.07*imp,sk:o.slant,col:q.col,al:1-r()*.18*imp,sd:(r()*1e9)|0,pw:q.b?1.7:1});xx+=ww+o.ls*U}})}}
   const ulT=o.ulTitle!==false;let firstBlock=true,gap=false,prevT=null;
-  const cnt=b=>{let n=0;for(const ln of b.lines||[b])for(const r2 of ln.runs||[])n+=r2.s.replace(/\s/g,'').length;return n};
+  const cnt=b=>{if(b.t==='syn')return b.tree.words.length;let n=0;for(const ln of b.lines||[b])for(const r2 of ln.runs||[])n+=r2.s.replace(/\s/g,'').length;return n};
   for(const b of parseDoc(text)){
     if(stop){over+=cnt(b);continue}
-    if(!firstBlock||lineHasText)nl();if(gap&&b.t!=='blank'&&!stop)nl();gap=false;if(b.t==='box'&&prevT&&prevT!=='blank'&&!stop&&li>0)nl();prevT=b.t;
+    if(!firstBlock||lineHasText)nl();if(gap&&b.t!=='blank'&&!stop)nl();gap=false;if((b.t==='box'||b.t==='syn'||b.t==='act')&&prevT&&prevT!=='blank'&&prevT!==b.t&&!stop&&li>0)nl();prevT=b.t;
     if(stop){over+=cnt(b);firstBlock=false;continue}
     firstBlock=false;
     if(b.t==='blank')continue;
@@ -600,6 +768,8 @@ function layout(text,prof,geo,o){
     if(b.t==='title'){runs(b.runs,1.35,0,'ink',ulT?{tu:1}:null)}
     else if(b.t==='sub')runs(b.runs,1.15,0,'ink');
     else if(b.t==='p')runs(b.runs,1,0,'ink');
+    else if(b.t==='act'){const n=b.num??(actN+1);actN=n;const xs=x;place(word([...String(n)],1.05,{b:1},0,'ink'));const d={t:'circ',x0:xs,x1:x,y:Y(xs)+yoff,col:o.ink,U,sd:(r()*1e9)|0};page().decos.push(d);x+=U*.35;space(1);runs(b.runs,1,0,'ink')}
+    else if(b.t==='syn'){synBlock(b);gap=true}
     else if(b.t==='box'){let seg=null;const open=()=>{const a=L.x0+U*.1,b2=L.x1-U*.1;seg={p,x0:a,x1:b2,y0:Y(a)-geo.lh*.8,y0b:Y(b2)-geo.lh*.8,y1:Y(a),y1b:Y(b2)}};const close=()=>{if(seg&&pages[seg.p])pages[seg.p].decos.push({t:'box',x0:seg.x0,x1:seg.x1,y0:seg.y0,y0b:seg.y0b,y1:seg.y1+geo.lh*.36,y1b:seg.y1b+geo.lh*.36,col:o.ink,U,sd:(r()*1e9)|0})};
       open();b.lines.forEach((ln,k)=>{if(stop){over+=cnt(ln);return}if(k){nl();if(stop){over+=cnt(ln);return}}if(p!==seg.p){close();open()}curAlign=ln.align;x=L.x0+U*.55;
         const m=ln.kind==='title'?1.35:ln.kind==='sub'?1.15:1;runs(ln.runs,m,U*.55,'ink',ln.kind==='title'&&ulT?{tu:1}:null);if(stop)return;if(p!==seg.p){close();open()}seg.y1=Y(seg.x0);seg.y1b=Y(seg.x1)});
@@ -609,11 +779,22 @@ function layout(text,prof,geo,o){
   if(!pages.length)pages.push({items:[],decos:[]});
   return{pages,over}}
 function wob(ctx,pts,r,amp){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++){const[a,b]=pts[i-1],[c,d]=pts[i];ctx.quadraticCurveTo((a+c)/2+(r()-.5)*amp,(b+d)/2+(r()-.5)*amp,c,d)}ctx.stroke()}
+/* trazos a mano de cajitas, huecos, flechas, casillas y números de actividad: un poco torcidos a propósito */
+const seg2=(a,b,ov)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[[a[0]-dx/l*ov,a[1]-dy/l*ov],[(a[0]+b[0])/2,(a[1]+b[1])/2],[b[0]+dx/l*ov,b[1]+dy/l*ov]]};
+const DECO={
+  blank:(d,r)=>[[[d.x0,d.y+(r()-.5)*d.U*.06],[(d.x0+d.x1)/2,(d.y+d.yb)/2+(r()-.5)*d.U*.08],[d.x1,d.yb+(r()-.5)*d.U*.1]]],
+  arr:(d,r)=>{const y2=d.y+(r()-.5)*d.U*.12,h=d.U*.28,an=Math.atan2(y2-d.y,d.x1-d.x0);return[[[d.x0,d.y],[(d.x0+d.x1)/2,(d.y+y2)/2+(r()-.5)*d.U*.05],[d.x1,y2]],[[d.x1-h*Math.cos(an-.5),y2-h*Math.sin(an-.5)],[d.x1,y2],[d.x1-h*Math.cos(an+.5),y2-h*Math.sin(an+.5)]]]},
+  chk:(d,r)=>{const sz=d.x1-d.x0,t=d.y-sz-d.U*.02,j=()=>(r()-.5)*sz*.14,c=[[d.x0+j(),t+j()],[d.x1+j(),t+j()],[d.x1+j(),t+sz+j()],[d.x0+j(),t+sz+j()]];const out=[0,1,2,3].map(i=>seg2(c[i],c[(i+1)%4],sz*.08));
+    if(d.on)out.push([[d.x0+sz*.12,t+sz*.5],[d.x0+sz*.42,t+sz*.9],[d.x0+sz*1.15,t-sz*.3]]);return out},
+  circ:(d,r)=>{const cx=(d.x0+d.x1)/2,cy=d.y-d.U*.38,rx=(d.x1-d.x0)/2+d.U*.24,ry=d.U*.6,a0=r()*6,pts=[];for(let k=0;k<=26;k++){const a=a0+k/24*Math.PI*2,f=1+(r()-.5)*.06+k/26*.06;pts.push([cx+Math.cos(a)*rx*f,cy+Math.sin(a)*ry*f])}return[pts]},
+  sbox:(d,r)=>{const j=()=>(r()-.5)*d.U*.14,tilt=(r()-.5)*d.U*.32,c=[[d.x0+j(),d.y0+j()],[d.x1+j(),d.y0b+j()+tilt],[d.x1+j(),d.y1b+j()+tilt],[d.x0+j(),d.y1+j()]];return[0,1,2,3].map(i=>seg2(c[i],c[(i+1)%4],d.U*(.04+r()*.07)))},
+  sbr:(d,r)=>{const j=()=>(r()-.5)*d.U*.12,tilt=(r()-.5)*d.U*.32;return[[[d.x0+j(),d.y0],[d.x0+j(),d.y1+j()]],[[d.x0-d.U*.05,d.y1+j()],[(d.x0+d.x1)/2,(d.y1+d.y1b)/2+tilt/2+j()],[d.x1+d.U*.05,d.y1b+tilt+j()]],[[d.x1+j(),d.y0b+tilt*.5],[d.x1+j(),d.y1b+tilt+j()]]]}};
 function drawPage(ctx,pg,o,penU){
   for(const d of pg.decos){const r=mulberry(d.sd);
     if(d.t==='hl'){ctx.save();ctx.globalCompositeOperation='multiply';ctx.fillStyle='rgba(255,225,77,.62)';const h=d.U*.72,y=d.y-d.U*.58,yb=(d.yb??d.y)-d.U*.58;ctx.beginPath();ctx.moveTo(d.x0,y+(r()-.5)*h*.15);ctx.lineTo(d.x1+d.U*.05,yb+(r()-.5)*h*.15);ctx.lineTo(d.x1,yb+h+(r()-.5)*h*.15);ctx.lineTo(d.x0+d.U*.04,y+h+(r()-.5)*h*.15);ctx.closePath();ctx.fill();ctx.restore()}}
   for(const d of pg.decos){const r=mulberry(d.sd);ctx.lineCap='round';
     if(d.t==='ul'){ctx.strokeStyle=d.col;ctx.lineWidth=d.U*penU*.9;{const yb=d.yb??d.y;wob(ctx,[[d.x0-d.U*.1,d.y],[(d.x0+d.x1)/2,(d.y+yb)/2+(r()-.5)*d.U*.08],[d.x1+d.U*.1,yb+(r()-.5)*d.U*.1]],r,d.U*.05)}}
+    if(DECO[d.t]){ctx.strokeStyle=d.col;ctx.fillStyle=d.col;ctx.lineWidth=d.U*penU*.85;ctx.lineJoin='round';for(const pl of DECO[d.t](d,r))wob(ctx,pl,r,d.U*.05)}
     if(d.t==='box'){ctx.strokeStyle=d.col;ctx.lineWidth=d.U*penU*.85;const j=()=>(r()-.5)*d.U*.12;{const y0b=d.y0b??d.y0,y1b=d.y1b??d.y1;wob(ctx,[[d.x0-d.U*.08,d.y0+j()],[d.x1+j(),y0b+j()],[d.x1+j(),y1b+j()],[d.x0+j(),d.y1+j()],[d.x0+j(),d.y0-d.U*.1]],r,d.U*.08)}}}
   for(const it of pg.items){const r=mulberry(it.sd);ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);if(it.sk)ctx.transform(1,0,-it.sk,1,0,0);ctx.scale(it.s,it.s);ctx.globalAlpha=it.al;drawG(ctx,it.g,it.col,penU*(it.pw||1),r,o.imp,it.pw>1);ctx.restore()}
   ctx.globalAlpha=1}
@@ -702,13 +883,58 @@ if(S.opts.hideIntro)$('#intro').classList.add('hide');
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b&&!b.closest('#gList'))go(b.dataset.go)});
 
 /* --- barra de formato --- */
-const FMT=[['Título','blk','Title','Título'],['Subtítulo','blk','Subtitle','Apartado'],['Centrar','blk','Center','texto centrado'],['Derecha','blk','Right','texto a la derecha'],['Resaltar','inl','Highlight','texto'],['Subrayar','inl','Underline','texto'],['Negrita','inl','Bold','texto'],['Recuadro','blk','Box','texto en recuadro']];
+const FMT=[['Actividad','blk','Activity','Enunciado'],['Hueco','obj','Blank',''],['Casilla','inl','Check','opción'],['Sintaxis','syn','',''],['Título','blk','Title','Título'],['Subtítulo','blk','Subtitle','Apartado'],['Centrar','blk','Center','texto centrado'],['Derecha','blk','Right','texto a la derecha'],['Resaltar','inl','Highlight','texto'],['Subrayar','inl','Underline','texto'],['Negrita','inl','Bold','texto'],['Recuadro','blk','Box','texto en recuadro']];
 const SW=[['Negro','Black','#1b1b1b'],['Azul','Blue','#1c2f8f'],['Rojo','Red','#c62828'],['Verde','Green','#1b7f3b'],['Morado','Purple','#6a1b9a'],['Naranja','Orange','#e65100'],['Rosa','Pink','#d81b60'],['Gris','Gray','#5f6368']];
 for(const el of $$('.fmt'))el.innerHTML=FMT.map(f=>`<button type="button" data-k="${f[1]}" data-tag="${f[2]}" data-ph="${f[3]}">${f[0]}</button>`).join('')+SW.map(c=>`<button type="button" class="cl" data-k="inl" data-tag="Color_${c[1]}" data-ph="texto" title="Color ${c[0].toLowerCase()}" aria-label="Color ${c[0].toLowerCase()}"><i style="background:${c[2]}"></i></button>`).join('');
 $$('.fmt').forEach(el=>el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ta=$('#'+el.dataset.for),s=ta.selectionStart,en=ta.selectionEnd,v=ta.value,tag=b.dataset.tag;
+  if(b.dataset.k==='syn'){if(el.dataset.for==='fText')go('doc');const c=$('#synCard');c.scrollIntoView({behavior:'smooth',block:'start'});const sel=v.slice(s,en).trim();if(sel&&!$('#synSent').value){$('#synSent').value=sel;synSet()}setTimeout(()=>$('#synSent').focus(),300);return}
+  if(b.dataset.k==='obj'){const ins=`(${tag})`;ta.value=v.slice(0,s)+ins+v.slice(en);ta.setSelectionRange(s+ins.length,s+ins.length);ta.focus();ta.dispatchEvent(new Event('input'));return}
   if(b.dataset.k==='inl'||s===en&&b.dataset.k==='blk'&&v.slice(v.lastIndexOf('\n',s-1)+1,(v.indexOf('\n',s)+1||v.length+1)-1).trim()===''){const sel=v.slice(s,en)||b.dataset.ph,ins=`(${tag}: ${sel})`;ta.value=v.slice(0,s)+ins+v.slice(en);const st=s+tag.length+3;ta.setSelectionRange(st,st+sel.length)}
   else{const a=v.lastIndexOf('\n',s-1)+1;let z=v.indexOf('\n',Math.max(s,en-1));if(z<0)z=v.length;const blk=v.slice(a,z).split('\n').map(l=>l.trim()?`(${tag}: ${l.trim()})`:l).join('\n');ta.value=v.slice(0,a)+blk+v.slice(z);ta.setSelectionRange(a,a+blk.length)}
   ta.focus();ta.dispatchEvent(new Event('input'))}));
+
+/* --- constructor de análisis sintáctico --- */
+const SYN={words:[],groups:[],sel:null,anchor:null,style:'box',n:0};
+const SYNLABS=['Det','N','Adj','Pron','NV','Adv','E','T','Nexo','SN','SAdj','SAdv','SPrep','CN','SN Sujeto','SV Predicado','Sujeto','Predicado','CD','CI','CC Lugar','CC Tiempo','CC Modo','CRég','Atributo','PVO','CAg','O. simple'];
+$('#synLabs').innerHTML=SYNLABS.map(l=>`<button type="button" data-l="${esc(l)}" disabled>${esc(l)}</button>`).join('');
+const synClean=t=>t.replace(/[\[\]:]/g,'').trim();
+function synTok(t){const out=[];for(const w of t.trim().split(/\s+/)){if(!w)continue;const m=/^(.*?)([.,;:!?…]+)$/.exec(w);if(m&&m[1]){out.push(synClean(m[1]),m[2])}else out.push(synClean(w))}return out.filter(Boolean)}
+function synSet(){const nw=synTok($('#synSent').value);const same=nw.length===SYN.words.length;SYN.words=nw;if(!same)SYN.groups=SYN.groups.filter(g=>g.b<nw.length);SYN.sel=null;SYN.anchor=null;synRender()}
+$('#synSent').addEventListener('input',debounce(synSet,250));
+const synStyleSet=segInit('#synStyle','box',v=>{SYN.style=v;synPrev()});
+$('#synWords').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
+  if(SYN.anchor!==null){SYN.sel=[Math.min(SYN.anchor,i),Math.max(SYN.anchor,i)];SYN.anchor=null}else{SYN.anchor=i;SYN.sel=[i,i]}synRender()});
+function synAdd(label){label=synClean(label||'');if(!SYN.sel){toast('Primero toca las palabras de la caja.');return}if(!label){toast('Escribe o elige una etiqueta.');return}
+  const[a,b]=SYN.sel;for(const h of SYN.groups){const disj=b<h.a||h.b<a,inside=h.a<=a&&b<=h.b,outside=a<=h.a&&h.b<=b;if(!disj&&!inside&&!outside){toast(`Esa caja se cruza con «${h.label}». Las cajas deben ir una dentro de otra o separadas.`,4500);return}}
+  SYN.groups.push({a,b,label,col:$('#synCol').value,i:SYN.n++});SYN.sel=null;SYN.anchor=null;$('#synLab').value='';synRender()}
+$('#synLabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)synAdd(b.dataset.l)});
+$('#synAdd').onclick=()=>synAdd($('#synLab').value);
+$('#synLab').addEventListener('keydown',e=>{if(e.key==='Enter')synAdd($('#synLab').value)});
+$('#synGroups').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SYN.groups=SYN.groups.filter(g=>g.i!==+b.dataset.g);synRender()});
+$('#synClr').onclick=()=>{$('#synSent').value='';SYN.groups=[];synSet()};
+function synTag(){const W=SYN.words;if(!W.length)return'';const G=SYN.groups;
+  const cont=(h,g)=>h!==g&&h.a<=g.a&&g.b<=h.b&&((h.b-h.a)>(g.b-g.a)||h.i>g.i);
+  const lbl=g=>g.col?`(Color_${g.col}: ${g.label})`:g.label;
+  const ser=(a,b,par)=>{const inner=G.filter(g=>g!==par&&a<=g.a&&g.b<=b&&(!par||cont(par,g))),direct=inner.filter(g=>!inner.some(h=>cont(h,g))),out=[];
+    for(let i=a;i<=b;){const g=direct.find(d=>d.a===i);if(g){out.push(`[${lbl(g)}: ${ser(g.a,g.b,g)}]`);i=g.b+1}else{out.push(W[i]);i++}}return out.join(' ')};
+  return`(${SYN.style==='br'?'Syntax_Brackets':'Syntax'}: ${ser(0,W.length-1,null)})`}
+function synRender(){const W=SYN.words,sel=SYN.sel;
+  $('#synWords').innerHTML=W.length?W.map((w,i)=>`<button type="button" data-i="${i}" class="${sel&&i>=sel[0]&&i<=sel[1]?'sel':''}">${esc(w)}</button>`).join(''):'<span class="note">Las palabras aparecerán aquí para que las toques.</span>';
+  for(const b of $$('#synLabs button'))b.disabled=!sel;
+  $('#synGroups').innerHTML=[...SYN.groups].sort((x1,x2)=>x1.a-x2.a||(x2.b-x2.a)-(x1.b-x1.a)).map(g=>`<span><b>${esc(g.label)}</b>: ${esc(W.slice(g.a,g.b+1).join(' '))}<button type="button" data-g="${g.i}" aria-label="Quitar caja ${esc(g.label)}">×</button></span>`).join('');
+  synPrev()}
+function synPrev(){const c=$('#synPrev'),tag=synTag();if(!tag){c.height=0;c.style.height='0px';c.style.display='none';return}c.style.display='block';
+  const o={...dOpts(),seed:11},prof=curProf('#dProf'),lh=8,rows=Math.max(1,...SYN.groups.map(()=>1),parseSyn(tag.slice(tag.indexOf(':')+1,-1)).rows);
+  const geo={U:lh*o.size,lh,single:true,lineAt:(p,i)=>p===0&&i<=rows+1?{y:9+i*lh,x0:3,x1:187}:null};
+  const res=layout(tag,prof,geo,o);const dpr=window.devicePixelRatio||1,cw=(c.clientWidth||340)*dpr,k=cw/190,hmm=9+rows*lh+4;c.width=cw;c.height=Math.round(hmm*k);c.style.height=(hmm*k/dpr)+'px';
+  const x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.fillStyle='#fdfdfb';x.fillRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,0,0);x.strokeStyle='#d5e3f3';x.lineWidth=.2;for(let i=0;i<=rows;i++){x.beginPath();x.moveTo(0,9+i*lh);x.lineTo(190,9+i*lh);x.stroke()}
+  prepProfile(prof).then(()=>{drawPage(x,res.pages[0],o,o.pen)})}
+$('#synCol').addEventListener('change',()=>{});
+$('#synIns').onclick=()=>{const tag=synTag();if(!tag){toast('Escribe primero la oración.');return}const ta=$('#dText'),p0=ta.selectionStart??ta.value.length,v=ta.value,pre=p0>0&&v[p0-1]!=='\n'?'\n':'',post=v[p0]&&v[p0]!=='\n'?'\n':'';
+  ta.value=v.slice(0,p0)+pre+tag+post+v.slice(p0);const np=p0+pre.length+tag.length;ta.setSelectionRange(np,np);ta.dispatchEvent(new Event('input'));ta.scrollIntoView({behavior:'smooth',block:'center'});toast('Análisis añadido al texto')};
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copiado')}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e2){}ta.remove();toast(ok?'Copiado':'No se pudo copiar: selecciona el texto y cópialo a mano.')}}
+$('#synCopy').onclick=()=>{const t=synTag();if(t)copyText(t);else toast('Escribe primero la oración.')};
+synRender();
 $('#dFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{toast('Leyendo '+f.name+'…');let t='';
   if(/\.pdf$/i.test(f.name)){await loadScript(LIB.pdfjs);pdfjsLib.GlobalWorkerOptions.workerSrc=LIB.pdfw;const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;for(let i=1;i<=pdf.numPages;i++){const tc=await(await pdf.getPage(i)).getTextContent();let s='';for(const it of tc.items){s+=it.str;s+=it.hasEOL?'\n':(it.str.endsWith(' ')?'':' ')}t+=s.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()+'\n\n'}}
   else if(/\.docx$/i.test(f.name)){await loadScript(LIB.mam);t=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
@@ -743,7 +969,7 @@ $('#xSvg').onclick=e=>withBusy(e.target,async()=>{const o=D.o,files=[];
   D.pages.forEach((pg,i)=>{let s=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="210mm" height="297mm" viewBox="0 0 210 297"><rect width="210" height="297" fill="${o.paper==='parch'?'#ead9b2':'#fdfdfb'}"/>`;
     const g=D.geo;if(o.paper==='lined'){for(let y=g.top-g.lh;y<297;y+=g.lh)s+=`<line x1="0" x2="210" y1="${f2(y)}" y2="${f2(y)}" stroke="#9fc0e6" stroke-width=".22"/>`;s+=`<line x1="${g.left-4}" x2="${g.left-4}" y1="0" y2="297" stroke="#e58b8b" stroke-width=".3"/>`}
     if(o.paper==='grid'){const c=o.sp/2;for(let y=g.top%c;y<297;y+=c)s+=`<line x1="0" x2="210" y1="${f2(y)}" y2="${f2(y)}" stroke="#b6d0ec" stroke-width=".16"/>`;for(let x=(210%c)/2;x<210;x+=c)s+=`<line y1="0" y2="297" x1="${f2(x)}" x2="${f2(x)}" stroke="#b6d0ec" stroke-width=".16"/>`}
-    for(const d of pg.decos){if(d.t==='hl')s+=`<rect x="${f2(d.x0)}" y="${f2(d.y-d.U*.58)}" width="${f2(d.x1-d.x0)}" height="${f2(d.U*.72)}" fill="#ffe14d" opacity=".6"/>`;if(d.t==='ul')s+=`<line x1="${f2(d.x0)}" x2="${f2(d.x1)}" y1="${f2(d.y)}" y2="${f2(d.y)}" stroke="${d.col}" stroke-width="${f2(d.U*o.pen*.9)}" stroke-linecap="round"/>`;if(d.t==='box')s+=`<rect x="${f2(d.x0)}" y="${f2(d.y0)}" width="${f2(d.x1-d.x0)}" height="${f2(d.y1-d.y0)}" fill="none" stroke="${d.col}" stroke-width="${f2(d.U*o.pen*.85)}" rx="${f2(d.U*.1)}"/>`}
+    for(const d of pg.decos){if(d.t==='hl')s+=`<rect x="${f2(d.x0)}" y="${f2(d.y-d.U*.58)}" width="${f2(d.x1-d.x0)}" height="${f2(d.U*.72)}" fill="#ffe14d" opacity=".6"/>`;if(d.t==='ul')s+=`<line x1="${f2(d.x0)}" x2="${f2(d.x1)}" y1="${f2(d.y)}" y2="${f2(d.y)}" stroke="${d.col}" stroke-width="${f2(d.U*o.pen*.9)}" stroke-linecap="round"/>`;if(DECO[d.t]){const r=mulberry(d.sd);for(const pl of DECO[d.t](d,r))s+=`<polyline points="${pl.map(q=>f2(q[0])+','+f2(q[1])).join(' ')}" fill="none" stroke="${d.col}" stroke-width="${f2(d.U*o.pen*.85)}" stroke-linecap="round" stroke-linejoin="round"/>`}if(d.t==='box')s+=`<rect x="${f2(d.x0)}" y="${f2(d.y0)}" width="${f2(d.x1-d.x0)}" height="${f2(d.y1-d.y0)}" fill="none" stroke="${d.col}" stroke-width="${f2(d.U*o.pen*.85)}" rx="${f2(d.U*.1)}"/>`}
     const defs={map:new Map(),s:''};let body='';
     for(const it of pg.items){body+=`<g transform="translate(${f2(it.x)} ${f2(it.y)}) rotate(${f2(it.rot*57.2958)}) skewX(${f2(-Math.atan(it.sk)*57.2958)}) scale(${f2(it.s)})" opacity="${f2(it.al)}">${svgG(it.g,it.col,o.pen*(it.pw||1),defs)}</g>`}
     s+=(defs.s?`<defs>${defs.s}</defs>`:'')+body;
@@ -753,7 +979,7 @@ $('#xSvg').onclick=e=>withBusy(e.target,async()=>{const o=D.o,files=[];
 $('#xGc').onclick=e=>withBusy(e.target,async()=>{const dn=$('#gDown').value,up=$('#gUp').value,F=+$('#gF').value||3000,[ox,oy]=$('#gOff').value.split(',').map(Number);let skip=0;
   const L=['; Autoscrito G-code','G21','G90',up];const X=v=>(v+(ox||0)).toFixed(2),Y=v=>(297-v+(oy||0)).toFixed(2);
   D.pages.forEach((pg,i)=>{if(i)L.push(up,'M0 ; cambia la hoja y continúa');
-    const polys=[];for(const d of pg.decos){if(d.t==='ul')polys.push([[d.x0,d.y],[d.x1,d.y]]);if(d.t==='box')polys.push([[d.x0,d.y0],[d.x1,d.y0],[d.x1,d.y1],[d.x0,d.y1],[d.x0,d.y0]])}
+    const polys=[];for(const d of pg.decos){if(d.t==='ul')polys.push([[d.x0,d.y],[d.x1,d.y]]);if(d.t==='box')polys.push([[d.x0,d.y0],[d.x1,d.y0],[d.x1,d.y1],[d.x0,d.y1],[d.x0,d.y0]]);if(DECO[d.t])polys.push(...DECO[d.t](d,mulberry(d.sd)))}
     for(const it of pg.items){if(!glyphPolys(it.g,tf(it),polys,D.o.pen))skip++}
     for(const pl of polys){L.push(`G0 X${X(pl[0][0])} Y${Y(pl[0][1])}`,dn);for(const q of pl.slice(1))L.push(`G1 X${X(q[0])} Y${Y(q[1])} F${F}`);L.push(up)}});
   L.push(up,'G0 X0 Y0');await save(fname('gcode').replace(/\.gcode$/,'.txt'),new Blob([L.join('\n')],{type:'text/plain'}));
@@ -1089,8 +1315,22 @@ $('#fJpg').onclick=e=>withBusy(e.target,async()=>save(pname('jpg'),await canvasB
 $('#fPng').onclick=e=>withBusy(e.target,async()=>save(pname('png'),await canvasBlob(P.rc)));
 $('#fPdf').onclick=e=>withBusy(e.target,async()=>{await loadScript(LIB.pdf);const W=P.W,H=P.H,pw=210,ph=297,s=Math.min(pw/W,ph/H);const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'});d.addImage(P.rc.toDataURL('image/jpeg',.93),'JPEG',(pw-W*s)/2,(ph-H*s)/2,W*s,H*s);await save(pname('pdf'),d.output('blob'))});
 
+/* ================= GUÍA ================= */
+$('#gCopy').onclick=()=>copyText($('#gTxt').textContent);
+const DEMO_TXT=`(Title: Lengua: la oración)
+(Right: (Color_Gray: 14 de diciembre))
+Una oración simple tiene (Highlight: sujeto) y (Highlight: predicado).
+
+(Syntax: [SN Sujeto: [Det: El] [N: perro] [CN: de mi vecino]] [SV Predicado: [NV: come] [CD: huesos]].)
+
+(Activity: Completa: el núcleo del sujeto es un (Blank: 8).)
+(Activity: ¿Es una oración simple?)
+(Check: Sí) (Check: No)
+(Box: (Center: (Color_Red: Recuerda): el verbo es el núcleo del predicado.))`;
+$('#gTry').onclick=async()=>{await commitDoc();newDoc(DEMO_TXT);go('doc');toast('Ejemplo abierto en un documento nuevo')};
+
 /* ================= navegación ================= */
-const VIEWS=['doc','foto','letra','guardados'];let curView='doc';
+const VIEWS=['doc','foto','letra','guia','guardados'];let curView='doc';
 function go(v){if(!VIEWS.includes(v))v='doc';curView=v;if(v==='foto'&&PH.list.length&&!PH.cur)selectPhoto(PH.list[0]);for(const s of $$('section[data-view]'))s.classList.toggle('on',s.dataset.view===v);for(const b of $$('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===v);try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}if(v==='letra'){dcSize();renderLetra()}if(v==='doc')renderDoc();window.scrollTo(0,0)}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
