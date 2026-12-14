@@ -7,7 +7,9 @@ Réplica de [Autoscrito](https://autoscrito.com): convierte texto o PDF en pági
 **Mi letra**: digitaliza tu letra de tres formas.
 - Dibujando cada carácter en la pantalla (se guarda como trazo vectorial).
 - Con una plantilla A4 imprimible: la rellenas, le haces una foto y se detectan las 4 marcas de las esquinas.
-- Escaneando apuntes que ya tengas: se detecta cada letra y le asignas el carácter (tocándola o pegando el texto en orden). La foto se endereza sola.
+- Escaneando apuntes que ya tengas: escribes lo que pone en la foto, línea por línea, y la app localiza cada letra guiándose por ese texto. Funciona con letra fea, torcida, pegada o con trazos rotos: separa letras unidas por los puntos con menos tinta, une trozos rotos, usa la altura de cada letra (b, d, l, t suben; g, p, y bajan) y el tamaño esperado de cada una. Las dudosas salen en naranja y no se guardan hasta que las confirmes. La foto se endereza sola.
+- **Ordenar mi letra**: iguala tamaños y apoya todas las letras en el renglón (con opción de deshacer).
+- La plantilla ajusta el umbral a cada casilla, así que también capta bolígrafo flojo o lápiz.
 
 Se pueden guardar varias variantes por carácter. Las tildes, la ñ y la diéresis se componen solas si faltan.
 

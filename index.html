@@ -330,6 +330,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
     <div class="row hide" id="lNameRow" style="margin-top:10px"><input type="text" id="lName" placeholder="Nombre de la letra" style="flex:1 1 200px"><button class="btn pri" id="lNameOk">Aceptar</button><button class="btn" id="lNameNo">Cancelar</button></div>
     <div class="row hide" id="lDelRow" style="margin-top:10px"><span>¿Eliminar <b id="lDelName"></b> y todas sus letras?</span><button class="btn" style="background:var(--red);color:#fff;border-color:var(--red)" id="lDelOk">Eliminar letra</button><button class="btn" id="lDelNo">Cancelar</button></div>
     <label class="chk"><input type="checkbox" id="lTemp"> No guardar esta letra (se borra al cerrar la página)</label>
+    <div class="row" style="margin:4px 0 8px"><button class="btn sm" id="lFix">Ordenar mi letra</button><button class="btn sm hide" id="lFixUndo">Deshacer el orden</button><span class="note">Iguala tamaños y alinea las letras sobre el renglón: ayuda mucho con letra irregular.</span></div>
     <p class="note" id="lStat"></p>
     <div class="chips" id="lChips"></div>
   </div>
@@ -373,14 +374,14 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
     </div>
 
     <div id="mScan" class="hide" style="margin-top:14px">
-      <p class="note">Sube una foto de apuntes tuyos. Funciona mejor con letra separada (no cursiva enlazada). Se detecta cada letra: toca un recuadro y escribe qué carácter es, o pega abajo el texto de la foto para asignarlo en orden.</p>
-      <div class="row"><label class="btn pri" style="display:inline-flex;align-items:center">Subir foto de apuntes<input type="file" id="scFile" accept="image/*" hidden></label><label class="f" style="flex:1 1 180px;margin:0"><b>Sensibilidad</b><input type="range" id="scT" min=".12" max=".5" step=".01" value=".26"></label></div>
+      <p class="note">Sube una foto de apuntes tuyos y escribe lo que pone, línea por línea. La app busca cada letra guiándose por tu texto, así que funciona aunque la letra sea fea, torcida, pegada o con trazos rotos. Las letras dudosas salen en naranja para que las revises.</p>
+      <div class="row"><label class="btn pri" style="display:inline-flex;align-items:center">Subir foto de apuntes<input type="file" id="scFile" accept="image/*" hidden></label><label class="f" style="flex:1 1 180px;margin:0"><b>Sensibilidad</b><input type="range" id="scT" min=".1" max=".5" step=".01" value=".24"></label></div>
       <div id="scWork" class="hide" style="margin-top:12px;position:relative">
         <canvas class="stage" id="scStage" width="10" height="10"></canvas>
-        <div class="row" style="margin-top:10px">
-          <input type="text" id="scSeq" placeholder="Texto que aparece en la foto (en orden)" style="flex:1 1 220px">
-          <button class="btn" id="scAssign">Asignar en orden</button>
-          <button class="btn pri" id="scSave">Guardar en mi letra</button>
+        <label class="f"><b>¿Qué pone en la foto? Escríbelo igual, una línea por renglón</b><textarea id="scTxt" style="min-height:110px" placeholder="El viernes fuimos al museo&#10;y vimos los planetas"></textarea></label>
+        <div class="row">
+          <button class="btn pri" id="scRec">Reconocer letras</button>
+          <button class="btn" id="scSave">Guardar en mi letra</button>
         </div>
         <p class="note" id="scInfo"></p>
       </div>
@@ -976,6 +977,20 @@ $('#lDelNo').onclick=()=>$('#lDelRow').classList.add('hide');
 $('#lDelOk').onclick=async()=>{const p=lp();$('#lDelRow').classList.add('hide');if(!p)return;S.profiles=S.profiles.filter(x=>x!==p);setPid((S.profiles[1]||DEMO).id);refreshProfiles();renderDoc();await dbDeleteProfile(p);toast('Letra eliminada')};
 $('#lTemp').addEventListener('change',async e=>{const p=lp();if(!p)return;p.temp=e.target.checked;if(p.temp){await dbDeleteProfile(p);toast('Esta letra ya no se guarda: desaparece al cerrar la página.')}else{await dbSaveProfile(p,Object.keys(p.glyphs));toast('Letra guardada.')}refreshProfiles()});
 
+
+/* --- ordenar letra irregular: tamaños parecidos y todas apoyadas en la línea --- */
+const XCL='acemnorsuvwxzñ',DCL='gjpqyç',ACL='bdfhklt';
+function gBox(g){if(g.k==='b')return{y0:g.y0,y1:g.y0+g.h,x0:g.x0,x1:g.x0+g.w};let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const s of g.s)for(let i=0;i<s.length;i+=2){c=Math.min(c,s[i]);d=Math.max(d,s[i]);a=Math.min(a,s[i+1]);b=Math.max(b,s[i+1])}return{y0:a,y1:b,x0:c,x1:d}}
+function gScale(g,f,dy){if(g.k==='b'){g.w=+(g.w*f).toFixed(4);g.h=+(g.h*f).toFixed(4);g.y0=+(g.y0*f+dy).toFixed(4);g.x0=+(g.x0*f).toFixed(4);g.a=+(g.x0+g.w+.08).toFixed(4)}else{g.s=g.s.map(s=>s.map((v,i)=>+(i%2?v*f+dy:v*f).toFixed(3)));g.a=+(g.a*f).toFixed(3)}}
+function fixProfile(p){const cls=c=>XCL.includes(c)?'x':DCL.includes(c)?'d':ACL.includes(c)||/[A-ZÁÉÍÓÚÑ0-9]/.test(c)?'a':null;const hs={x:[],d:[],a:[]};
+  for(const c in p.glyphs){const k=cls(c);if(!k)continue;for(const g of p.glyphs[c]){const b=gBox(g);hs[k].push(b.y1-b.y0)}}
+  const med=a=>{const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:0},M={x:med(hs.x),d:med(hs.d),a:med(hs.a)};let n=0;
+  for(const c in p.glyphs){const k=cls(c);for(const g of p.glyphs[c]){const b=gBox(g),h=b.y1-b.y0;let f=1;if(k&&M[k]&&Math.abs(h/M[k]-1)>.15)f=clamp(M[k]/h,.72,1.38);
+    let dy=0;if(k==='x'||k==='a')dy=-(b.y1*f);else if(k==='d'){const tgt=-(M.x||h*.5)*.95;dy=tgt-b.y0*f}else if(Math.abs(b.y1)<.35&&!/[\-'"¡!¿?]/.test(c))dy=-(b.y1*f)*.8;
+    if(f!==1||Math.abs(dy)>.015){gScale(g,f,dy);n++}}}return n}
+$('#lFix').onclick=async()=>{const p=lp();if(!p||!Object.keys(p.glyphs).length){toast('Primero crea tu letra.');return}S.fixBak={id:p.id,g:JSON.parse(JSON.stringify(p.glyphs))};const n=fixProfile(p);tintC.clear();await prepProfile(p);refreshProfiles();renderDoc();$('#lFixUndo').classList.remove('hide');toast(n?`${n} letras ajustadas.`:'Tu letra ya estaba ordenada.');await dbSaveProfile(p,Object.keys(p.glyphs))};
+$('#lFixUndo').onclick=async()=>{const p=lp();if(!p||!S.fixBak||S.fixBak.id!==p.id)return;const keys=new Set([...Object.keys(p.glyphs),...Object.keys(S.fixBak.g)]);p.glyphs=S.fixBak.g;S.fixBak=null;await prepProfile(p);refreshProfiles();renderDoc();$('#lFixUndo').classList.add('hide');toast('Orden deshecho.');await dbSaveProfile(p,[...keys])};
+
 /* --- dibujar --- */
 const dc=$('#dc'),VX=-.15,VY=-1.2,VS=1.75;
 function dcSize(){const w=dc.clientWidth||400,r=window.devicePixelRatio||1;dc.width=w*r;dc.height=w*r;dcDraw()}
@@ -1041,7 +1056,8 @@ $('#tplGo').onclick=e=>withBusy(e.target,async()=>{const p=await ensureProfile()
   const h=homog([[TM.mk[0][0]+c,TM.mk[0][1]+c],[TM.mk[1][0]+c,TM.mk[1][1]+c],[TM.mk[3][0]+c,TM.mk[3][1]+c],[TM.mk[2][0]+c,TM.mk[2][1]+c]],q);
   const ppm=12,ins=1.1,cw=Math.round((TM.cw-ins*2)*ppm),chh=Math.round((TM.ch-TM.lab-ins)*ppm),d=T.data.data,W=T.W;let got=[];
   for(let i=0;i<CHARS.length;i++){const cx=TM.gx+(i%TM.cols)*TM.cw+ins,cy=TM.gy+((i/TM.cols)|0)*TM.ch+TM.lab;const A=new Float32Array(cw*chh),bin=new Uint8Array(cw*chh);
-    for(let y=0;y<chh;y++)for(let x=0;x<cw;x++){const[px,py]=hap(h,cx+x/ppm,cy+y/ppm);const ix=px|0,iy=py|0;if(ix<0||iy<0||ix>=W||iy>=T.H)continue;const k=iy*W+ix;const r=d[k*4],g=d[k*4+1],b=d[k*4+2];let dk=T.D[k];if(b-r>25&&dk<.5)dk*=.4;const a=smooth(dk,.22,.5);A[y*cw+x]=a;bin[y*cw+x]=a>.5}
+    for(let y=0;y<chh;y++)for(let x=0;x<cw;x++){const[px,py]=hap(h,cx+x/ppm,cy+y/ppm);const ix=px|0,iy=py|0;if(ix<0||iy<0||ix>=W||iy>=T.H)continue;const k=iy*W+ix;const r=d[k*4],g=d[k*4+1],b=d[k*4+2];let dk=T.D[k];if(b-r>25&&dk<.5)dk*=.4;A[y*cw+x]=dk}
+    const srt=Float32Array.from(A).sort(),p98=srt[Math.floor(srt.length*.985)];if(p98<.17)continue;{const lo=p98<.5?Math.max(.07,p98*.38):.22,hi=p98<.5?Math.max(lo+.05,p98*.8):.5;for(let q=0;q<A.length;q++){const a=smooth(A[q],lo,hi);A[q]=a;bin[q]=a>.5}}
     const{comps}=components(bin,cw,chh);const keep=comps.filter(c=>c.a>=10);if(!keep.length)continue;const bx={x0:1e9,y0:1e9,x1:-1,y1:-1};for(const c of keep){bx.x0=Math.min(bx.x0,c.x0);bx.y0=Math.min(bx.y0,c.y0);bx.x1=Math.max(bx.x1,c.x1);bx.y1=Math.max(bx.y1,c.y1)}
     bx.x0=Math.max(0,bx.x0-2);bx.y0=Math.max(0,bx.y0-2);bx.x1=Math.min(cw-1,bx.x1+2);bx.y1=Math.min(chh-1,bx.y1+2);
     const g=alphaToGlyph(A,cw,chh,bx,TM.U*ppm,(TM.base-TM.lab)*ppm);(p.glyphs[CHARS[i]]=p.glyphs[CHARS[i]]||[]).push(g);got.push(CHARS[i]);if(i%8===7)await tick()}
@@ -1049,15 +1065,16 @@ $('#tplGo').onclick=e=>withBusy(e.target,async()=>{const p=await ensureProfile()
 
 /* --- escanear apuntes --- */
 const SC={};let scPop=null;
-const sst=makeStage($('#scStage'),{onTap:(x,y)=>{const c=SC.comps&&SC.comps.find(c=>x>=c.x0-3&&x<=c.x1+3&&y>=c.y0-3&&y<=c.y1+3);if(c){scAsk(c);return true}return false}});
+const scList=()=>SC.chars||SC.comps||[];
+const sst=makeStage($('#scStage'),{onTap:(x,y)=>{const c=scList().find(c=>x>=c.x0-3&&x<=c.x1+3&&y>=c.y0-3&&y<=c.y1+3);if(c){scAsk(c);return true}return false}});
 sst.tool='none';
-sst.boxes=(x,sc)=>{if(!SC.comps)return;x.lineWidth=2*sc;for(const c of SC.comps){x.strokeStyle=c.ch?'#13895a':c===SC.sel?'#ffb000':'rgba(31,63,191,.8)';x.strokeRect(c.x0-2,c.y0-2,c.x1-c.x0+4,c.y1-c.y0+4);if(c.ch){x.fillStyle='#13895a';x.font=`${16*sc}px Figtree`;x.fillText(c.ch,c.x0,c.y0-5*sc)}}};
+sst.boxes=(x,sc)=>{const L=scList();x.lineWidth=2*sc;for(const c of L){const rec=!!SC.chars;x.strokeStyle=c===SC.sel?'#1f3fbf':!c.ch?'rgba(120,120,120,.6)':rec&&!c.ok?'#f08c00':c.ch?'#13895a':'rgba(31,63,191,.8)';x.strokeRect(c.x0-2,c.y0-2,c.x1-c.x0+4,c.y1-c.y0+4);if(c.ch){x.fillStyle=rec&&!c.ok?'#c26a00':'#13895a';x.font=`600 ${16*sc}px Figtree`;x.fillText(c.ch,c.x0,c.y0-5*sc)}}};
 async function scRun(){const t=+$('#scT').value,N=SC.W*SC.H,bin=new Uint8Array(N);for(let i=0;i<N;i++)bin[i]=SC.D[i]>t;
   {const W=SC.W,H=SC.H,Lh=Math.max(40,W*.04|0),Lv=Math.max(40,H*.04|0),kill=new Uint8Array(N);
    for(let y=0;y<H;y++){let a=-1;for(let x=0;x<=W;x++){const on=x<W&&bin[y*W+x];if(on&&a<0)a=x;if(!on&&a>=0){if(x-a>=Lh)for(let k=a;k<x;k++)kill[y*W+k]=1;a=-1}}}
    for(let x=0;x<W;x++){let a=-1;for(let y=0;y<=H;y++){const on=y<H&&bin[y*W+x];if(on&&a<0)a=y;if(!on&&a>=0){if(y-a>=Lv)for(let k=a;k<y;k++)kill[k*W+x]=1;a=-1}}}
    for(let i=0;i<N;i++)if(kill[i])bin[i]=0}
-  const{lab,comps}=components(bin,SC.W,SC.H);SC.lab=lab;
+  const{lab,comps}=components(bin,SC.W,SC.H);SC.lab=lab;SC.chars=null;SC.allComps=comps.filter(c=>c.a>=4&&(c.x1-c.x0)<SC.W*.4&&(c.y1-c.y0)<SC.H*.3);
   let cs=comps.filter(c=>{const w=c.x1-c.x0+1,h=c.y1-c.y0+1;return c.a>=14&&w<SC.W*.3&&h<SC.H*.3&&w/h<9&&h/w<9});
   const hs=cs.map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),mh=hs[hs.length>>1]||10;
   cs.sort((a,b)=>a.a-b.a);for(let i=0;i<cs.length;i++){const a=cs[i];if(a.dead)continue;for(let j=cs.length-1;j>i;j--){const b=cs[j];if(b.dead)continue;const ov=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),wmin=Math.min(a.x1-a.x0,b.x1-b.x0)+1;const gap=Math.max(a.y0,b.y0)-Math.min(a.y1,b.y1);
@@ -1077,15 +1094,77 @@ $('#scFile').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
   if(Math.abs(ang)>.3){let r=0,g=0,b=0,n=0;for(let i=0;i<SC.W*SC.H;i+=97){r+=SC.B[i*3];g+=SC.B[i*3+1];b+=SC.B[i*3+2];n++}const c=document.createElement('canvas');c.width=SC.W;c.height=SC.H;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle=`rgb(${r/n|0},${g/n|0},${b/n|0})`;x.fillRect(0,0,SC.W,SC.H);x.translate(SC.W/2,SC.H/2);x.rotate(-ang*Math.PI/180);x.drawImage(SC.c,-SC.W/2,-SC.H/2);
     SC.c=c;SC.data=x.getImageData(0,0,SC.W,SC.H);SC.B=bgEstimate(SC.data,SC.W,SC.H);SC.D=darkness(SC.data,SC.B,SC.W,SC.H)}
   $('#scWork').classList.remove('hide');sst.set(SC.c,SC.W,SC.H);scRun();if(Math.abs(ang)>.3)toast('Foto enderezada '+ang.toFixed(1).replace('.',',')+'°')});
-$('#scT').addEventListener('change',()=>{if(SC.D)scRun()});
+$('#scT').addEventListener('change',()=>{if(SC.D){const had=!!SC.chars;scRun();if(had&&$('#scTxt').value.trim())scRecognize()}});
+/* --- reconocimiento guiado por el texto (sirve para letra fea, torcida, pegada o rota) --- */
+const EXA=ch=>/[bdfhklt0-9A-ZÁÉÍÓÚÑ¡!¿?]/.test(ch)?1:/[ijáéíóúñü]/.test(ch)?.45:0,EXD=ch=>/[gjpqyç]/.test(ch)?1:/[,;]/.test(ch)?.4:0;
+const FW=ch=>/[il1.,;:!¡'|ı]/.test(ch)?.45:/[fjrt()\-"¿?]/.test(ch)?.72:/[mwMW%]/.test(ch)?1.5:/[A-ZÁÉÍÓÚÑ0-9]/.test(ch)?1.12:1;
+function scBands(){const W=SC.W,H=SC.H,lab=SC.lab,cs=SC.allComps;if(!cs.length)return[];
+  const hs=cs.filter(c=>c.a>=20).map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),mh=hs[hs.length>>1]||12;SC.mh=mh;
+  const P=new Float32Array(H);for(const c of cs)for(let y=c.y0;y<=c.y1;y++){let n=0;for(let x=c.x0;x<=c.x1;x++)if(lab[y*W+x]===c.id)n++;P[y]+=n}
+  const r=Math.max(2,Math.round(mh*.35)),S=new Float32Array(H);let acc=0;for(let y=0;y<H+r;y++){if(y<H)acc+=P[y];if(y-2*r-1>=0)acc-=P[y-2*r-1];if(y-r>=0&&y-r<H)S[y-r]=acc}
+  let mx=0;for(let y=0;y<H;y++)mx=Math.max(mx,S[y]);const peaks=[];
+  for(let y=1;y<H-1;y++){if(S[y]<mx*.1||S[y]<S[y-1]||S[y]<S[y+1])continue;const last=peaks[peaks.length-1];if(last!==undefined&&y-last<mh*1.05){if(S[y]>S[last])peaks[peaks.length-1]=y;continue}peaks.push(y)}
+  const bands=[];for(let k=0;k<peaks.length;k++){let a=k?bands[k-1].y1+1:0,b=H-1;if(k<peaks.length-1){let mi=peaks[k],mv=1e18;for(let y=peaks[k];y<=peaks[k+1];y++)if(S[y]<mv){mv=S[y];mi=y}b=mi}bands.push({y0:a,y1:b,pk:peaks[k],comps:[]})}
+  const cb=new Int16Array(lab.length?Math.max(...cs.map(c=>c.id))+1:1).fill(-1);
+  for(const c of cs){const cy=(c.y0+c.y1)/2;let bi=bands.findIndex(b=>cy>=b.y0&&cy<=b.y1);if(bi<0)continue;cb[c.id]=bi;bands[bi].comps.push(c)}
+  const areas=bands.map(b=>b.comps.reduce((s,c)=>s+c.a,0)),amax=Math.max(...areas,1);
+  const out=bands.filter((b,i)=>areas[i]>amax*.04);SC.cb=new Int16Array(cb.length).fill(-1);
+  out.forEach((b,i)=>{for(const c of b.comps)SC.cb[c.id]=i;
+    const R=new Float32Array(b.y1-b.y0+1);for(const c of b.comps)for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++)if(lab[y*W+x]===c.id&&y>=b.y0&&y<=b.y1)R[y-b.y0]++;
+    let am=0;for(let y=1;y<R.length;y++)if(R[y]>R[am])am=y;let t0=am,t1=am;while(t0>0&&R[t0-1]>R[am]*.45)t0--;while(t1<R.length-1&&R[t1+1]>R[am]*.45)t1++;
+    b.base=b.y0+t1;b.pxU=Math.max(mh*.9,(t1-t0+1)/.45);if(!isFinite(b.pxU)||b.pxU<4)b.pxU=mh/.6;
+    const xh=b.pxU*.45,yA=b.base-xh*1.2,yD=b.base+xh*.28,col=new Float32Array(W),cA=new Float32Array(W),cD=new Float32Array(W);let xa=W,xb=-1;for(const c of b.comps)for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++)if(lab[y*W+x]===c.id){col[x]++;if(y<yA)cA[x]++;if(y>yD)cD[x]++;if(x<xa)xa=x;if(x>xb)xb=x}b.col=col;b.cA=cA;b.cD=cD;b.xa=xa;b.xb=xb});
+  return out}
+function textForBands(text,bands){let tl=text.split('\n').map(s=>s.trim()).filter(Boolean);if(tl.length===bands.length)return tl;
+  const words=tl.join(' ').split(/\s+/).filter(Boolean),ww=words.map(w=>[...w].reduce((s,c)=>s+FW(c),0)+.8),tot=ww.reduce((a,b)=>a+b,0),bw=bands.map(b=>b.xb-b.xa+1),btot=bw.reduce((a,b)=>a+b,0),out=bands.map(()=>[]);
+  let cum=0,bi=0,bcum=bw[0]/btot;words.forEach((w,i)=>{const mid=(cum+ww[i]/2)/tot;while(bi<bands.length-1&&mid>bcum){bi++;bcum+=bw[bi]/btot}out[bi].push(w);cum+=ww[i]});return out.map(a=>a.join(' '))}
+function alignBand(b,T){const P=b.col,res=[];const toks=[...T.replace(/\s+/g,' ').trim()];if(!toks.length||b.xb<b.xa)return res;
+  const s=b.xa,e=b.xb+1,F=toks.map(c=>c===' '?.6:FW(c)),u=(e-s)/F.reduce((x,y)=>x+y,0);let pm=1;for(let x=s;x<e;x++)pm=Math.max(pm,P[x]);
+  const pre=arr=>{const o=new Float64Array(e-s+1);for(let x=s;x<e;x++)o[x-s+1]=o[x-s]+arr[x];return o},sP=pre(P),sA=pre(b.cA),sD=pre(b.cD),zl=new Int32Array(e-s+1);
+  for(let x=s;x<e;){if(P[x]!==0){x++;continue}let y=x;while(y<e&&P[y]===0)y++;for(let q=x;q<y;q++)zl[q-s]=y-x;x=y}
+  const ink=(x0,x1)=>sP[x1-s]-sP[x0-s];
+  const vert=(ch,x0,x1)=>{const k=ink(x0,x1);if(k<=0)return 3;const pa=Math.min(1,(sA[x1-s]-sA[x0-s])/(k*.1+1)),pd=Math.min(1,(sD[x1-s]-sD[x0-s])/(k*.1+1)),ea=EXA(ch),ed=EXD(ch);return 1.4*(ea-pa)**2*(ea>=.9||pa>.6?1:.5)+1.4*(ed-pd)**2};
+  let cand=[];for(let x=s+1;x<e;x++){const v=P[x];if(v===0){if(P[x-1]!==0||P[x+1]!==0||(x-s)%3===0)cand.push(x)}else if(v<=P[x-1]&&v<=P[x+1])cand.push(x)}
+  if(cand.length>650){const st=cand.length/650,o=[];for(let i=0;i<cand.length;i++)if(Math.floor(i/st)!==Math.floor((i-1)/st))o.push(cand[i]);cand=o}
+  const C=[s,...cand,e],M=C.length,n=toks.length,INF=1e18,dp=Array.from({length:n},()=>new Float64Array(M).fill(INF)),bk=Array.from({length:n},()=>new Int32Array(M).fill(-1));
+  const cc=x=>x>=e||x<=s?0:P[x]===0?-Math.min(1.2,zl[x-s]/(u*.45)):1.6*P[x]/pm;
+  const cost=(k,a,z)=>{const ch=toks[k],wd=C[z]-C[a],E=F[k]*u;
+    if(ch===' '){if(wd>E*5)return INF;const kk=ink(C[a],C[z]);return 3*kk/(Math.max(1,wd)*pm*.25+1)-(wd>0?Math.min(1.5,wd/(u*.5)):0)+(wd===0?1.2:0)}
+    if(wd<E*.22||wd>E*3.4)return INF;return 1.6*((wd-E)/u)**2+vert(ch,C[a],C[z])};
+  for(let z=0;z<M;z++){const v=cost(0,0,z);if(z>0||toks[0]===' ')if(v<INF)dp[0][z]=v+cc(C[z])}
+  for(let k=1;k<n;k++){const sp=toks[k]===' ';for(let z=0;z<M;z++){if(k===n-1&&z!==M-1)continue;let best=INF,ba=-1;const lim=C[z]-F[k]*u*(sp?5:3.4);for(let a=z-(sp?0:1);a>=0&&C[a]>=lim;a--){if(dp[k-1][a]>=INF)continue;const cv=cost(k,a,z);if(cv>=INF)continue;const v=dp[k-1][a]+cv;if(v<best){best=v;ba=a}}if(ba>=0){dp[k][z]=best+(z<M-1?cc(C[z]):0);bk[k][z]=ba}}}
+  if(dp[n-1][M-1]>=INF){let x=s;toks.forEach((ch,k)=>{const x2=k===n-1?e:Math.round(x+F[k]*u);if(ch!==' ')res.push({ch,x0:x,x1:x2,ok:false});x=x2});return res}
+  const cuts=[];let z=M-1;for(let k=n-1;k>=0;k--){cuts.unshift(z);z=bk[k][z]}
+  let a0=0;cuts.forEach((zz,k)=>{const ch=toks[k],x0=C[a0],x1=C[zz];if(ch!==' '){const E=F[k]*u,r=(x1-x0)/E,cutBad=(zz<M-1&&P[C[zz]]>pm*.55)||(a0>0&&P[C[a0]]>pm*.55);res.push({ch,x0,x1,ok:r>.42&&r<2.2&&!cutBad&&vert(ch,x0,x1)<.9})}a0=zz});
+  return res}
+function scRecognize(){const text=$('#scTxt').value.trim();if(!SC.D){toast('Sube primero la foto.');return}if(!text){toast('Escribe lo que pone en la foto.');return}
+  const bands=scBands();if(!bands.length){toast('No encuentro escritura en la foto. Prueba a subir la sensibilidad.');return}
+  const tl=textForBands(text,bands),W=SC.W,lab=SC.lab,chars=[];
+  bands.forEach((b,bi)=>{for(const r of alignBand(b,tl[bi]||'')){let y0=1e9,y1=-1,x0=1e9,x1=-1;const hy=new Map();let tot=0;for(const c of b.comps){if(c.x1<r.x0||c.x0>=r.x1)continue;for(let y=c.y0;y<=c.y1;y++)for(let x=Math.max(c.x0,r.x0);x<=Math.min(c.x1,r.x1-1);x++)if(lab[y*W+x]===c.id){if(y<y0)y0=y;if(y>y1)y1=y;if(x<x0)x0=x;if(x>x1)x1=x;hy.set(y,(hy.get(y)||0)+1);tot++}}
+    if(y1<0)continue;let q0=y0,q1=y1,acc=0;for(let y=y0;y<=y1;y++){acc+=hy.get(y)||0;if(acc<tot*.08)q0=y+1;if(acc<=tot*.92)q1=y+1}chars.push({ch:r.ch,x0,x1,y0,y1,q0,q1:Math.min(q1,y1),cx0:r.x0,cx1:r.x1,band:bi,ok:r.ok})}});
+  bands.forEach((b,bi)=>{const cs=chars.filter(c=>c.band===bi),med=a=>{const t=[...a].sort((p,q)=>p-q);return t.length?t[t.length>>1]:null};
+    const xs=cs.filter(c=>XCL.includes(c.ch)),bot=med(cs.filter(c=>XCL.includes(c.ch)||ACL.includes(c.ch)||/[A-Z0-9]/.test(c.ch)).map(c=>c.q1)),xh0=med(xs.map(c=>c.q1-c.q0+1)),xh=xh0?xh0*1.12:null;
+    if(bot!==null)b.base=bot;if(xh)b.pxU=Math.max(6,xh/.45)});
+  SC.bands=bands;SC.chars=chars;SC.sel=null;sst.draw();scInfoRec();
+  const typed=tl.join('').replace(/\s/g,'').length;if(bands.length!==text.split('\n').filter(s=>s.trim()).length)toast(`Veo ${bands.length} ${bands.length===1?'línea':'líneas'} en la foto y has escrito ${text.split('\n').filter(s=>s.trim()).length}. He repartido el texto; revisa las naranjas.`,6000);
+  else if(chars.length<typed)toast('Algunas letras no se encontraron. Revisa el texto o la sensibilidad.')}
+function scInfoRec(){const n=SC.chars.length,bad=SC.chars.filter(c=>!c.ok&&c.ch).length;$('#scInfo').textContent=`${n} letras reconocidas en ${SC.bands.length} líneas.${bad?` ${bad} en naranja: compruébalas (tócalas para corregirlas o quitarlas).`:' Todas parecen correctas.'}`}
+function scGlyph(c){const W=SC.W,lab=SC.lab,b=SC.bands[c.band],pad=2,bx0=Math.max(0,c.x0-pad),by0=Math.max(0,c.y0-pad),bx1=Math.min(W-1,c.x1+pad),by1=Math.min(SC.H-1,c.y1+pad),cw=bx1-bx0+1,ch=by1-by0+1,A=new Float32Array(cw*ch);
+  for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){if(x<c.cx0-1||x>c.cx1)continue;let near=false;for(let dy=-1;dy<=1&&!near;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=SC.H||xx>=W)continue;const l=lab[yy*W+xx];if(l&&SC.cb[l]===c.band){near=true;break}}if(near)A[(y-by0)*cw+x-bx0]=smooth(SC.D[y*W+x],.1,.42)}
+  {const bin=new Uint8Array(cw*ch);for(let i=0;i<A.length;i++)bin[i]=A[i]>.35;const{lab:L2,comps:C2}=components(bin,cw,ch),tot=C2.reduce((t,q)=>t+q.a,0),drop=new Set();
+   for(const q of C2){const edge=q.x0<=pad+1||q.x1>=cw-pad-2;if(q.a<tot*.03||(edge&&q.a<tot*.14))drop.add(q.id)}
+   if(drop.size)for(let i=0;i<A.length;i++){if(drop.has(L2[i]))A[i]=0;else if(!L2[i]&&A[i]>0){const y=(i/cw)|0,x=i%cw;let keep=false;for(let dy=-1;dy<=1&&!keep;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=ch||xx>=cw)continue;const l=L2[yy*cw+xx];if(l&&!drop.has(l)){keep=true;break}}if(!keep)A[i]=0}}}
+  let X0=cw,X1=-1,Y0=ch,Y1=-1;for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(A[y*cw+x]>.05){if(x<X0)X0=x;if(x>X1)X1=x;if(y<Y0)Y0=y;if(y>Y1)Y1=y}if(X1<0)return null;
+  return alphaToGlyph(A,cw,ch,{x0:X0,y0:Y0,x1:X1,y1:Y1},b.pxU,b.base-by0)}
 function scAsk(c){SC.sel=c;sst.draw();scPop&&scPop.remove();const cv=$('#scStage'),b=cv.getBoundingClientRect(),w=$('#scWork').getBoundingClientRect();const s=Math.min(b.width/SC.W,b.height/SC.H),ox=(b.width-SC.W*s)/2;
-  scPop=document.createElement('div');scPop.className='pop';scPop.style.left=clamp(b.left-w.left+ox+c.x0*s,0,w.width-180)+'px';scPop.style.top=(b.top-w.top+(c.y1+8)*s)+'px';scPop.innerHTML='<input type="text" maxlength="1" aria-label="Carácter"><button class="btn sm pri">OK</button><button class="btn sm">Quitar</button>';
+  scPop=document.createElement('div');scPop.className='pop';scPop.style.left=clamp(b.left-w.left+ox+c.x0*s,0,w.width-180)+'px';scPop.style.top=(b.top-w.top+(c.y1+8)*s)+'px';scPop.innerHTML='<input type="text" maxlength="2" aria-label="Carácter"><button class="btn sm pri">OK</button><button class="btn sm">Quitar</button>';
   $('#scWork').appendChild(scPop);const inp=scPop.querySelector('input');inp.value=c.ch||'';inp.focus();
-  const ok=()=>{c.ch=inp.value.trim()||null;scPop.remove();scPop=null;const i=SC.comps.indexOf(c),nx=SC.comps.slice(i+1).find(q=>!q.ch);SC.sel=null;sst.draw();scRunInfo();if(nx&&c.ch)scAsk(nx)};
+  const ok=()=>{c.ch=inp.value.trim()||null;scPop.remove();scPop=null;if(SC.chars){c.ok=true;SC.sel=null;sst.draw();scInfoRec();return}const i=SC.comps.indexOf(c),nx=SC.comps.slice(i+1).find(q=>!q.ch);SC.sel=null;sst.draw();scRunInfo();if(nx&&c.ch)scAsk(nx)};
   inp.addEventListener('keydown',e=>{if(e.key==='Enter')ok();if(e.key==='Escape'){scPop.remove();scPop=null}});scPop.querySelector('.pri').onclick=ok;scPop.lastChild.onclick=()=>{c.ch=null;inp.value='';ok()}}
 function scRunInfo(){$('#scInfo').textContent=`${SC.comps.length} letras detectadas. Etiquetadas: ${SC.comps.filter(c=>c.ch).length}.`}
-$('#scAssign').onclick=()=>{if(!SC.comps)return;const ch=[...$('#scSeq').value.replace(/\s+/g,'')];SC.comps.forEach((c,i)=>c.ch=ch[i]||null);sst.draw();scRunInfo();if(ch.length!==SC.comps.length)toast(`Ojo: escribiste ${ch.length} caracteres y hay ${SC.comps.length} letras detectadas. Revisa los recuadros.`,5000)};
-$('#scSave').onclick=e=>withBusy(e.target,async()=>{const L=SC.comps?SC.comps.filter(c=>c.ch):[];if(!L.length){toast('Etiqueta primero alguna letra.');return}const p=await ensureProfile(),W=SC.W,got=new Set();
+$('#scRec').onclick=e=>withBusy(e.target,async()=>scRecognize());
+$('#scSave').onclick=e=>withBusy(e.target,async()=>{if(SC.chars){const all=SC.chars.filter(c=>c.ch&&[...c.ch].length===1),L=all.filter(c=>c.ok),skip=all.length-L.length;if(!L.length){toast('No hay letras seguras para guardar: toca las naranjas para confirmarlas.');return}const p=await ensureProfile(),got=new Set();let n=0;for(const c of L){const g=scGlyph(c);if(!g)continue;(p.glyphs[c.ch]=p.glyphs[c.ch]||[]).push(g);got.add(c.ch);n++;if(n%12===0)await tick()}await prepProfile(p);refreshProfiles();renderDoc();toast(`${n} letras guardadas en ${p.name}.${skip?` ${skip} dudosas no se han guardado: tócalas y confírmalas si están bien.`:''}`,5000);await dbSaveProfile(p,[...got]);return}
+  const L=SC.comps?SC.comps.filter(c=>c.ch):[];if(!L.length){toast('Escribe lo que pone en la foto y pulsa Reconocer letras.');return}const p=await ensureProfile(),W=SC.W,got=new Set();
   for(const c of L){const bx={x0:Math.max(0,c.x0-2),y0:Math.max(0,c.y0-2),x1:Math.min(W-1,c.x1+2),y1:Math.min(SC.H-1,c.y1+2)},A=new Float32Array(W*SC.H),ids=new Set(c.ids);
     for(let y=bx.y0;y<=bx.y1;y++)for(let x=bx.x0;x<=bx.x1;x++){let near=false;for(let dy=-1;dy<=1&&!near;dy++)for(let dx=-1;dx<=1;dx++){const q=(y+dy)*W+x+dx;if(q>=0&&q<W*SC.H&&ids.has(SC.lab[q])){near=true;break}}if(near)A[y*W+x]=smooth(SC.D[y*W+x],.12,.42)}
     const g=alphaToGlyph(A,W,SC.H,bx,c.pxU,c.base);(p.glyphs[c.ch]=p.glyphs[c.ch]||[]).push(g);got.add(c.ch)}
