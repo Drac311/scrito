@@ -53,11 +53,23 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 | `(Options: a \| b \| c)` | Opciones en fila: a) b) c) |
 | `(Arrow)` | Flecha dibujada a mano |
 
+### Mates
+
+| Etiqueta | Resultado |
+|---|---|
+| `(Math: 3/4)`, `(Math: (a+b)/(c-d))` | Fracciones (también anidadas) |
+| `(Math: x^2)`, `(Math: 2^{10})`, `(Math: a_1)` | Potencias y subíndices |
+| `(Math: sqrt{16})` | Raíz con su signo dibujado a mano |
+| `*` `<=` `>=` `!=` `+-` `pi` | × ≤ ≥ ≠ ± π (también ÷ ° ²), dibujados a mano |
+| `(Frac: 1/2)`, `(Sqrt: 9)` | Fracción o raíz sueltas |
+| `(Column: 345 + 128 = 473)` | Cuenta en columna (+, −, ×) con las cifras alineadas |
+| `(Division: 845 : 5 = 169 r 0)` | División con caja, cociente y resto |
+
 ### Análisis sintáctico (cajitas)
 
 `(Syntax: [SN Sujeto: [Det: El] [N: perro]] [SV Predicado: [NV: come] [CD: huesos]].)` escribe la oración y debajo dibuja cajitas a mano (un poco torcidas) con cada función; las pequeñas arriba y las grandes debajo. `(Syntax_Brackets: ...)` usa corchetes en lugar de cajas. Se escribe directamente en el texto; el botón **Sintaxis** añade una plantilla para empezar.
 
-La pestaña **Guía** tiene la explicación completa de todos los formatos, actividades y sintaxis, con un botón para copiarla (por ejemplo, para pegarla en un asistente de IA y que escriba apuntes ya con formato).
+La pestaña **Guía** tiene un resumen compacto de todas las etiquetas (texto, actividades, mates y sintaxis), con un botón para copiarla (por ejemplo, para pegarla en un asistente de IA y que escriba apuntes ya con formato).
 
 ### Letra natural
 
