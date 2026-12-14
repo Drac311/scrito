@@ -73,7 +73,10 @@ La pestaña **Guía** tiene un resumen compacto de todas las etiquetas (texto, a
 
 ### Letra natural
 
-- Cada letra sale con su propio tamaño, giro y grosor (y cada palabra con su propia inclinación y presión), para que no parezca una tipografía. Se regula en "Variación de las letras" (Tamaño, Giro, Grosor), tanto en Documento como en Foto final.
+- Cada letra sale con su propio tamaño, giro y grosor (y cada palabra con su propia inclinación y presión), para que no parezca una tipografía.
+- **Espaciado** irregular entre letras y palabras (algunas casi se tocan, otras quedan más separadas).
+- **Tinta irregular**: en algunas letras el final del trazo se aclara como si se levantara el boli, y otras salen entrecortadas como si se acabara la tinta.
+- Todo se regula en "Variación de las letras" (Tamaño, Giro, Grosor, Espaciado, Tinta irregular), en Documento y en Foto final. A 0 cada efecto se desactiva.
 - Varias versiones de cada letra: "Guardar otra versión" al dibujar, varias plantillas rellenas subidas a la vez, o la misma letra varias veces al escanear apuntes. Al escribir se alterna entre versiones sin repetir la misma dos veces seguidas. Cada letra muestra cuántas versiones tiene.
 
 ### Ajustes guardados
@@ -82,7 +85,7 @@ Todos los ajustes se guardan solos: los del documento, los de Foto final (borrad
 
 **Mis documentos**: todo se guarda solo mientras escribes (texto, ajustes, letra elegida y texto de Foto final).
 - Nuevo, Duplicar, buscar, abrir y eliminar documentos.
-- Copia de seguridad: exporta o importa tus letras y documentos en un archivo `.json` para pasarlos a otro dispositivo.
+- Copia de seguridad: exporta o importa tus letras, documentos y ajustes en un archivo `.json` para pasarlos a otro dispositivo.
 
 ## Uso
 
