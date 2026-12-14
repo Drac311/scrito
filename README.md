@@ -15,7 +15,7 @@ Se pueden guardar varias variantes por carácter. Las tildes, la ñ y la diéres
 - Papel blanco, rayado, cuadriculado o pergamino.
 - Imperfección, color de tinta, tamaño, interlineado, grosor, inclinación y espaciado.
 - Botones de formato encima del texto y una guía de formato desplegable.
-- Exporta a PDF, PNG, SVG y G-code (para plotter; solo letras dibujadas en pantalla).
+- Descarga en JPG (botón junto a la vista previa y en cada página), PDF, PNG, SVG y G-code (para plotter; solo letras dibujadas en pantalla).
 
 ### Etiquetas de formato
 
@@ -39,7 +39,7 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 - Escribe el texto nuevo con tu letra sobre los mismos renglones, siguiendo su inclinación y curvatura, con el color de tinta de la foto.
 - **Generar resultado** elige una de tus fotos al azar (si hay varias) y una variación nueva de la letra.
 - Esquinas y pinceladas (borrar/proteger) se guardan por foto.
-- Descarga en JPG, PNG o PDF.
+- Al terminar, aviso «¡Listo!» con botón para descargar en JPG (también PNG o PDF).
 
 ### Actividades
 
@@ -53,7 +53,7 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 
 ### Análisis sintáctico (cajitas)
 
-`(Syntax: [SN Sujeto: [Det: El] [N: perro]] [SV Predicado: [NV: come] [CD: huesos]].)` escribe la oración y debajo dibuja cajitas a mano (un poco torcidas) con cada función; las pequeñas arriba y las grandes debajo. `(Syntax_Brackets: ...)` usa corchetes en lugar de cajas. En Documento hay un apartado para construirlo tocando las palabras, sin escribir corchetes.
+`(Syntax: [SN Sujeto: [Det: El] [N: perro]] [SV Predicado: [NV: come] [CD: huesos]].)` escribe la oración y debajo dibuja cajitas a mano (un poco torcidas) con cada función; las pequeñas arriba y las grandes debajo. `(Syntax_Brackets: ...)` usa corchetes en lugar de cajas. Se escribe directamente en el texto; el botón **Sintaxis** añade una plantilla para empezar.
 
 La pestaña **Guía** tiene la explicación completa de todos los formatos, actividades y sintaxis, con un botón para copiarla (por ejemplo, para pegarla en un asistente de IA y que escriba apuntes ya con formato).
 
