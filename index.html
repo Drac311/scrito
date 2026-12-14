@@ -288,7 +288,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
     <div class="fright">
       <div class="card" style="margin-bottom:14px">
         <h3>Tus fotos finales</h3>
-        <label class="drop" id="fDrop"><b>Añadir fotos de la hoja</b><span class="note">Puedes subir varias a la vez. Al generar se elige una al azar.</span><input type="file" id="fFile" accept="image/*" multiple hidden><span class="btn pri">Elegir fotos</span></label>
+        <label class="drop" id="fDrop"><b>Añadir fotos de la hoja</b><span class="note">Puedes subir varias. Al generar se elige una al azar y, si el texto no cabe, sigue en otra distinta.</span><input type="file" id="fFile" accept="image/*" multiple hidden><span class="btn pri">Elegir fotos</span></label>
         <div class="thumbs" id="fThumbs"></div>
         <div class="row" style="margin-top:12px">
           <button class="btn hl" id="fGen" disabled>Generar resultado</button>
@@ -309,6 +309,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
         </div>
         <div class="row" id="fBrushRow"><label class="f" style="flex:1;margin:0"><b>Tamaño del pincel</b><input type="range" id="fBs" min="6" max="80" value="24"></label><button class="btn sm" id="fBrushClr">Quitar pinceladas</button><label class="chk"><input type="checkbox" id="fMaskV"> Ver máscara</label></div>
         <canvas class="stage" id="fStage" width="10" height="10"></canvas>
+        <div class="row hide" id="fPages" style="justify-content:center;margin-top:8px"><button class="btn sm" id="fPrev" aria-label="Hoja anterior">‹</button><b id="fPgL"></b><button class="btn sm" id="fNext" aria-label="Hoja siguiente">›</button></div>
         <p class="note" id="fInfo">Sube una o varias fotos para empezar.</p>
         <div class="exp">
           <button class="btn pri" id="fJpg" disabled>Descargar JPG</button>
@@ -1245,32 +1246,32 @@ function rleDec(o,len){const a=new Uint8Array(len);let p=0;for(let i=0;i<o.lengt
 function resample(a,w,h,W,H){if(w===W&&h===H)return a;const o=new Uint8Array(W*H);for(let y=0;y<H;y++){const sy=Math.min(h-1,(y*h/H)|0);for(let x=0;x<W;x++)o[y*W+x]=a[sy*w+Math.min(w-1,(x*w/W)|0)]}return o}
 const savePhMeta=debounce(()=>IDB.set('photos',PH.list.map(p=>({id:p.id,name:p.name,pts:p.pts,brush:p.brush}))),500);
 function storeCur(){const it=PH.cur;if(!it||!P.W||!fst.pts)return;it.pts=fst.pts.map(q=>[q[0]/P.W,q[1]/P.H]);let any=false;const b=fst.brush;if(b)for(let i=0;i<b.length;i++)if(b[i]){any=true;break}it.brush=any?{w:P.W,h:P.H,r:rleEnc(b)}:null;savePhMeta()}
-function renderThumbs(){const el=$('#fThumbs');el.innerHTML=PH.list.map((p,i)=>`<div class="th ${p===PH.cur?'on':''}"><button data-sel="${i}" aria-label="Revisar foto ${i+1}"><img src="${esc(p.url)}" alt=""></button><small>${i+1}</small><button class="x" data-rm="${i}" aria-label="Quitar foto ${i+1}">×</button></div>`).join('');
+function renderThumbs(){const el=$('#fThumbs');el.innerHTML=PH.list.map((p,i)=>`<div class="th ${p===PH.cur?'on':''}"><button data-sel="${i}" aria-label="Revisar foto ${i+1}"><img src="${esc(p.url)}" alt=""></button><small>${i+1}${P.seq&&P.seq.length>1&&P.seq.includes(p.id)?' · hoja '+(P.seq.indexOf(p.id)+1):''}</small><button class="x" data-rm="${i}" aria-label="Quitar foto ${i+1}">×</button></div>`).join('');
   $('#fGen').disabled=!PH.list.length;$('#fRandom').closest('label').classList.toggle('hide',PH.list.length<2)}
 $('#fThumbs').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.sel){const it=PH.list[+b.dataset.sel];if(it&&it!==PH.cur)await selectPhoto(it);return}
+  if(P.batch)return;if(b.dataset.sel){const it=PH.list[+b.dataset.sel];if(it&&it!==PH.cur)await selectPhoto(it);return}
   if(b.dataset.rm){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Quitar';return}const it=PH.list[+b.dataset.rm];PH.list.splice(+b.dataset.rm,1);IDB.del('ph:'+it.id);savePhMeta();URL.revokeObjectURL(it.url);
     if(it===PH.cur){PH.cur=null;if(PH.list.length)await selectPhoto(PH.list[0]);else clearPhoto()}renderThumbs()}});
-function clearPhoto(){$('#fDone').classList.add('hide');Object.assign(P,{src:null,erased:null,W:0});fst.src=null;const c=$('#fStage');c.width=10;c.height=10;['#fJpg','#fPng','#fPdf'].forEach(s=>$(s).disabled=true);$('#fInfo').textContent='Sube una o varias fotos para empezar.';$('#fPick').textContent=''}
+function clearPhoto(){$('#fDone').classList.add('hide');P.seq=null;P.out=null;P.rc=null;$('#fPages').classList.add('hide');Object.assign(P,{src:null,erased:null,W:0});fst.src=null;const c=$('#fStage');c.width=10;c.height=10;['#fJpg','#fPng','#fPdf'].forEach(s=>$(s).disabled=true);$('#fInfo').textContent='Sube una o varias fotos para empezar.';$('#fPick').textContent=''}
 async function addPhotos(files){let first=null;for(const f of files){if(!/^image\//.test(f.type)&&!/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.name))continue;const it={id:uid(),name:f.name,blob:f,url:URL.createObjectURL(f),pts:null,brush:null};PH.list.push(it);first=first||it;IDB.set('ph:'+it.id,f)}
   savePhMeta();renderThumbs();if(first&&!PH.cur)await selectPhoto(first);else if(first)toast(`${files.length} ${files.length===1?'foto añadida':'fotos añadidas'}. Tienes ${PH.list.length}.`)}
 $('#fFile').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)addPhotos(fs)});
 $('#fDrop').addEventListener('dragover',e=>e.preventDefault());
 $('#fDrop').addEventListener('drop',e=>{e.preventDefault();const fs=[...e.dataTransfer.files];if(fs.length)addPhotos(fs)});
 async function loadBank(){const meta=await IDB.get('photos');if(!Array.isArray(meta)){renderThumbs();return}for(const m of meta){const blob=await IDB.get('ph:'+m.id);if(!blob)continue;PH.list.push({...m,blob,url:URL.createObjectURL(blob)})}renderThumbs()}
-async function selectPhoto(it){PH.cur=it;renderThumbs();const my=++P.tok;$('#fInfo').textContent='Cargando la foto…';let img;try{img=await loadImg(it.url)}catch(e){toast('No se pudo abrir esa foto.');return}if(my!==P.tok)return;
-  const R=imgToData(img,$('#fHQ').checked?3000:1800);Object.assign(P,{c:R.c,W:R.W,H:R.H,src:R.data,erased:null});$('#fInfo').textContent='Analizando la foto…';await tick();if(my!==P.tok)return;
+async function selectPhoto(it){PH.cur=it;if(!P.batch){renderThumbs();$('#fInfo').textContent='Cargando la foto…'}const my=++P.tok;let img;try{img=await loadImg(it.url)}catch(e){toast('No se pudo abrir esa foto.');return}if(my!==P.tok)return;
+  const R=imgToData(img,$('#fHQ').checked?3000:1800);Object.assign(P,{c:R.c,W:R.W,H:R.H,src:R.data,erased:null});if(!P.batch)$('#fInfo').textContent='Analizando la foto…';await tick();if(my!==P.tok)return;
   P.B=bgEstimate(P.src,P.W,P.H);
   fst.brush=it.brush?resample(rleDec(it.brush.r,it.brush.w*it.brush.h),it.brush.w,it.brush.h,P.W,P.H):new Uint8Array(P.W*P.H);
   const m=.015;fst.pts=it.pts?it.pts.map(q=>[q[0]*P.W,q[1]*P.H]):(detectSheet()||[[P.W*m,P.H*m],[P.W*(1-m),P.H*m],[P.W*(1-m),P.H*(1-m)],[P.W*m,P.H*(1-m)]]);
   if(!it.pts)storeCur();
-  fst.set(P.c,P.W,P.H);['#fJpg','#fPng','#fPdf'].forEach(s=>$(s).disabled=false);procGeom();
+  if(P.batch){procGeom();return}fst.set(P.c,P.W,P.H);['#fJpg','#fPng','#fPdf'].forEach(s=>$(s).disabled=false);procGeom();
   $('#fPick').textContent=`Foto ${PH.list.indexOf(it)+1} de ${PH.list.length}`}
 $('#fHQ').addEventListener('change',()=>{if(PH.cur)selectPhoto(PH.cur)});
 $('#fGen').onclick=async()=>{if(!PH.list.length){toast('Añade al menos una foto final.');return}P.seed=(Math.random()*1e6)|0;S.opts.fSeed=P.seed;syncSettings();
   let it=PH.cur||PH.list[0];if($('#fRandom').checked&&PH.list.length>1)it=PH.list[(Math.random()*PH.list.length)|0];
-  setView('res');if(it!==PH.cur)await selectPhoto(it);else await photoText();
-  $('#fPick').textContent=`Resultado generado con la foto ${PH.list.indexOf(it)+1} de ${PH.list.length}.`;$('#fDone').classList.remove('hide');$('#fStage').scrollIntoView({block:'nearest',behavior:'smooth'})};
+  P.seq=[it.id];setView('res');if(it!==PH.cur)await selectPhoto(it);else await photoText();await P.done;
+  const n=P.seq.length;$('#fPick').textContent=n>1?`Resultado de ${n} hojas: fotos ${P.seq.map(id=>PH.list.findIndex(p=>p.id===id)+1).join(', ')}.`:`Resultado generado con la foto ${PH.list.indexOf(it)+1} de ${PH.list.length}.`;$('#fDone').classList.remove('hide');$('#fStage').scrollIntoView({block:'nearest',behavior:'smooth'})};
 /* detección de la hoja: rectángulo de área mínima sobre la mancha clara más grande */
 function hull(pts){pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);const lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}up.pop();lo.pop();return lo.concat(up)}
 function quadFromMask(lab,id,w,h){const pts=[];for(let y=0;y<h;y++)for(let x2=0;x2<w;x2++){if(lab[y*w+x2]!==id)continue;if(x2===0||y===0||x2===w-1||y===h-1||lab[y*w+x2-1]!==id||lab[y*w+x2+1]!==id||lab[(y-1)*w+x2]!==id||lab[(y+1)*w+x2]!==id)pts.push([x2,y])}
@@ -1359,33 +1360,67 @@ function procMask(){if(!P.src)return;const t=+$('#fT').value,W=P.W,H=P.H,d=P.src
   for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){const i=y*W+x;if(!mm[i])continue;const qs=[];for(let k=0;k<24&&qs.length<6;k++){const qx=x+((rnd()-.5)*44|0),qy=y+((rnd()-.5)*44|0);if(qx<0||qy<0||qx>=W||qy>=H)continue;const j=qy*W+qx;if(!mm[j]&&!zone[j]&&!weak[j])qs.push(j)}
     const e0=[E(x,y,0),E(x,y,1),E(x,y,2)];let eq=null;if(qs.length)eq=qs.map(j=>{const qq=UV(j%W,(j/W)|0);return[Ech(qq[2],qq[3],0),Ech(qq[2],qq[3],1),Ech(qq[2],qq[3],2)]});
     for(let c=0;c<3;c++){let e=e0[c];if(eq){let s2=0;const dv=qs.map((j,n)=>rat(j,c)-eq[n][c]);for(const v of dv)s2+=v;const av=s2/dv.length;e+=clamp(av+(dv[0]-av)*.9,-.06,.06)}out[i*4+c]=B[i*3+c]*e}}
-  P.erased=new ImageData(out,W,H);photoText()}
-function photoGeo(){const Wr=P.Wr,Hr=P.Hr,NS=P.NS,skip=+$('#fSkip').value,size=+$('#fSize').value;let base=[],sp;
+  P.erased=new ImageData(out,W,H);if(!P.batch)photoText()}
+function photoGeo(Q){const Wr=Q.Wr,Hr=Q.Hr,NS=Q.NS,skip=+$('#fSkip').value,size=+$('#fSize').value;let base=[],sp;
   const offAt=(off,u)=>{if(!off)return 0;const fr=clamp(u/Wr*NS-.5,0,NS-1),a=fr|0,b=Math.min(NS-1,a+1),t=fr-a;return off[a]*(1-t)+off[b]*t};
-  if(P.rr.length>=3){const cs=P.rr.map(r=>r.c),df=[];for(let i=1;i<cs.length;i++)df.push(cs[i]-cs[i-1]);const s=[...df].sort((a,b)=>a-b);const med=s[s.length>>1];const good=df.filter(v=>v>med*.6).sort((a,b)=>a-b);sp=good[good.length>>1]||med;
-    let y=cs[0];const last=cs[cs.length-1];while(y<=last+sp*.3){let run=null,bd=sp*.3;for(const q of P.rr){const dd=Math.abs(q.c-y);if(dd<bd){bd=dd;run=q}}const yy=run?run.c:y;base.push({y:yy-(run?(run.b-run.a+1)/2:1)-sp*.02,off:run?run.off:null});y=yy+sp}}
+  if(Q.rr.length>=3){const cs=Q.rr.map(r=>r.c),df=[];for(let i=1;i<cs.length;i++)df.push(cs[i]-cs[i-1]);const s=[...df].sort((a,b)=>a-b);const med=s[s.length>>1];const good=df.filter(v=>v>med*.6).sort((a,b)=>a-b);sp=good[good.length>>1]||med;
+    let y=cs[0];const last=cs[cs.length-1];while(y<=last+sp*.3){let run=null,bd=sp*.3;for(const q of Q.rr){const dd=Math.abs(q.c-y);if(dd<bd){bd=dd;run=q}}const yy=run?run.c:y;base.push({y:yy-(run?(run.b-run.a+1)/2:1)-sp*.02,off:run?run.off:null});y=yy+sp}}
   else{sp=Hr*(+$('#fSp').value)/100;for(let y=Hr*.07+sp;y<Hr-sp*.3;y+=sp)base.push({y,off:null})}
   let x0=Wr*(+$('#fML').value)/100,x1=Wr*(1-(+$('#fMR').value)/100),start=0;
-  const marg=P.cr.filter(c=>c.c<Wr*.3&&c.c>Wr*.03);if(marg.length&&P.cr.length<6)x0=Math.max(x0,marg[marg.length-1].c+sp*.35);
-  if($('#fFit').checked&&P.inkBox){const ib=P.inkBox;x0=Math.max(4,ib.x0);x1=Math.max(Math.min(Wr-4,ib.x1+sp*.4),x0+Wr*.4);const k=base.findIndex(b=>b.y>ib.y0+sp*.25);start=k<0?0:k}
+  const marg=Q.cr.filter(c=>c.c<Wr*.3&&c.c>Wr*.03);if(marg.length&&Q.cr.length<6)x0=Math.max(x0,marg[marg.length-1].c+sp*.35);
+  if($('#fFit').checked&&Q.inkBox){const ib=Q.inkBox;x0=Math.max(4,ib.x0);x1=Math.max(Math.min(Wr-4,ib.x1+sp*.4),x0+Wr*.4);const k=base.findIndex(b=>b.y>ib.y0+sp*.25);start=k<0?0:k}
   start=clamp(start+(+$('#fStart').value),0,Math.max(0,base.length-1));const lines=[];for(let k=start;k<base.length;k+=skip)lines.push(base[k]);
-  P.lines=lines;return{U:sp*size*(skip===2?1.35:1),lh:sp*skip,single:true,lineAt:(p,i)=>{if(p!==0||i>=lines.length)return null;const L=lines[i];return{y:L.y,x0,x1,yAt:u=>L.y+offAt(L.off,u)}}}}
+  Q.lines=lines;return{U:sp*size*(skip===2?1.35:1),lh:sp*skip,single:true,lineAt:(p,i)=>{if(p!==0||i>=lines.length)return null;const L=lines[i];return{y:L.y,x0,x1,yAt:u=>L.y+offAt(L.off,u)}}}}
 const hex=c=>'#'+c.map(v=>clamp(Math.round(v*255),0,255).toString(16).padStart(2,'0')).join('');
-async function photoText(){if(!P.erased)return;const my=P.tok,prof=curProf('#fProf');await prepProfile(prof);if(my!==P.tok||!P.erased)return;const geo=photoGeo();
-  const autoInk=$('#fAutoInk').checked&&P.ink;const inkCol=autoInk?hex(P.ink.map(v=>Math.min(v,.85))):$('#fInk').value;$('#fSw').style.background=P.ink?hex(P.ink):'transparent';
-  const o={imp:+$('#fImp').value,vs:+$('#fVs').value,vr:+$('#fVr').value,vw:+$('#fVw').value,vg:+$('#fVg').value,vi:+$('#fVi').value,ink:inkCol,acc:$('#fAcc').value,ulTitle:$('#dUl').checked,ls:.03,slant:0,seed:P.seed,pen:+$('#fPen').value};
-  const res=layout($('#fText').value,prof,geo,o);$('#fOver').textContent=res.over?`No caben ${res.over} caracteres: baja el tamaño o el interlineado.`:'';
-  const Wr=P.Wr,Hr=P.Hr,{ca,sa,Cx,Cy}=P.rot,T0=document.createElement('canvas');T0.width=Wr;T0.height=Hr;const tx=T0.getContext('2d');tx.setTransform(ca,sa,-sa,ca,Cx-ca*Cx+sa*Cy,Cy-sa*Cx-ca*Cy);drawPage(tx,res.pages[0],o,o.pen);
-  const T=document.createElement('canvas');T.width=Wr;T.height=Hr;const t2=T.getContext('2d',{willReadFrequently:true});const bl=+$('#fBlur').value*(P.W/1800);if(bl>0)t2.filter=`blur(${bl}px)`;t2.drawImage(T0,0,0);
-  const td=t2.getImageData(0,0,Wr,Hr).data,W=P.W,H=P.H,hm=P.Hi,[bx0,by0,bx1,by1]=P.bb,k=+$('#fInt').value;
-  const out=new Uint8ClampedArray(P.erased.data);
+const PC=new Map();
+const maskKey=()=>['#fT','#fHalo','#fLines','#fKeep','#fHQ'].map(i=>{const e=$(i);return e.type==='checkbox'?e.checked:e.value}).join('|');
+const lite=(id,key)=>({id,key,W:P.W,H:P.H,Wr:P.Wr,Hr:P.Hr,NS:P.NS,rr:P.rr,cr:P.cr,inkBox:P.inkBox,rot:P.rot,Hi:P.Hi,bb:P.bb,erased:P.erased,ink:P.ink,ang:P.ang});
+/* analiza otra foto sin tocar la que se está editando */
+async function analyzeLite(it){const key=maskKey(),old=PC.get(it.id);if(old&&old.key===key)return old;
+  const keep={...P},kp={pts:fst.pts,brush:fst.brush},cur=PH.cur;let snap=null;P.batch=true;
+  try{await selectPhoto(it);if(P.erased&&PH.cur===it)snap=lite(it.id,key)}catch(e){}
+  finally{const t=P.tok,ex={seed:P.seed,again:P.again||keep.again,view:P.view,seq:P.seq,out:P.out,done:P.done};Object.assign(P,keep,ex);P.tok=t+1;P.batch=false;PH.cur=cur;fst.pts=kp.pts;fst.brush=kp.brush}
+  if(snap)PC.set(it.id,snap);return snap}
+/* varias hojas: cada página usa su foto, a la escala de la primera */
+function multiGeo(snaps){const gs=snaps.map(s=>photoGeo(s)),U0=gs[0].U;snaps.forEach((s,i)=>s.k=U0/gs[i].U);
+  return{U:U0,lh:gs[0].lh,single:false,lineAt:(p,i)=>{const g=gs[p];if(!g)return null;const L=g.lineAt(0,i);if(!L)return null;const k=snaps[p].k;return{y:L.y*k,x0:L.x0*k,x1:L.x1*k,yAt:u=>L.yAt(u/k)*k}}}}
+function compose(s,pg,o){const Wr=s.Wr,Hr=s.Hr,{ca,sa,Cx,Cy}=s.rot,T0=document.createElement('canvas');T0.width=Wr;T0.height=Hr;const tx=T0.getContext('2d');tx.setTransform(ca,sa,-sa,ca,Cx-ca*Cx+sa*Cy,Cy-sa*Cx-ca*Cy);tx.scale(1/s.k,1/s.k);if(pg)drawPage(tx,pg,o,o.pen);
+  const T=document.createElement('canvas');T.width=Wr;T.height=Hr;const t2=T.getContext('2d',{willReadFrequently:true});const bl=+$('#fBlur').value*(s.W/1800);if(bl>0)t2.filter=`blur(${bl}px)`;t2.drawImage(T0,0,0);
+  const td=t2.getImageData(0,0,Wr,Hr).data,W=s.W,H=s.H,hm=s.Hi,[bx0,by0,bx1,by1]=s.bb,k=+$('#fInt').value;
+  const out=new Uint8ClampedArray(s.erased.data);
   for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){const w=hm[6]*x+hm[7]*y+1,rx=(hm[0]*x+hm[1]*y+hm[2])/w-.5,ry=(hm[3]*x+hm[4]*y+hm[5])/w-.5;if(rx<0||ry<0||rx>=Wr-1||ry>=Hr-1)continue;
     const x0=rx|0,y0=ry|0,fx=rx-x0,fy=ry-y0,o0=(y0*Wr+x0)*4,o1=o0+4,o2=o0+Wr*4,o3=o2+4,w0=(1-fx)*(1-fy),w1=fx*(1-fy),w2=(1-fx)*fy,w3=fx*fy;
     const a=(td[o0+3]*w0+td[o1+3]*w1+td[o2+3]*w2+td[o3+3]*w3)/255;if(a<.004)continue;const i=(y*W+x)*4;
     for(let c=0;c<3;c++){const cv=(td[o0+c]*td[o0+3]*w0+td[o1+c]*td[o1+3]*w1+td[o2+c]*td[o2+3]*w2+td[o3+c]*td[o3+3]*w3)/(a*255*255);out[i+c]=out[i+c]*(1-a*k*(1-cv))}}
-  P.result=new ImageData(out,W,H);if(!P.rc)P.rc=document.createElement('canvas');P.rc.width=W;P.rc.height=H;P.rc.getContext('2d').putImageData(P.result,0,0);
-  if(!P.ec)P.ec=document.createElement('canvas');P.ec.width=W;P.ec.height=H;P.ec.getContext('2d').putImageData(P.erased,0,0);
-  const deg=P.ang*180/Math.PI;$('#fInfo').textContent=`${P.rr.length>=3?P.rr.length+' renglones detectados':'Sin renglones: se usa el interlineado manual'} · ${P.lines.length} para escribir${Math.abs(deg)>=.3?` · inclinación corregida ${deg.toFixed(1).replace('.',',')}°`:''} · ${W}×${H}px`;showPhoto()}
+  const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').putImageData(new ImageData(out,W,H),0,0);return c}
+function nextPhoto(seq){const left=PH.list.filter(p=>!seq.includes(p.id));if(!left.length)return null;if($('#fRandom').checked)return left[(Math.random()*left.length)|0];
+  const li=PH.list.findIndex(p=>p.id===seq[seq.length-1]);for(let j=1;j<=PH.list.length;j++){const p=PH.list[(li+j)%PH.list.length];if(!seq.includes(p.id))return p}return left[0]}
+P.done=Promise.resolve();
+function photoText(){const run=photoText1();P.done=run.catch(()=>{});return run}
+async function photoText1(){if(!P.erased)return;if(P.batch){P.again=true;return}let my=P.tok;const prof=curProf('#fProf');await prepProfile(prof);if(my!==P.tok||!P.erased||P.batch)return;
+  const cur=PH.cur;if(!cur)return;const key=maskKey();PC.set(cur.id,lite(cur.id,key));
+  const ids=new Set(PH.list.map(p=>p.id));for(const id of [...PC.keys()])if(!ids.has(id))PC.delete(id);
+  let seq=(P.seq||[]).filter(id=>ids.has(id));if(!seq.includes(cur.id))seq=[cur.id];
+  const need=async id=>{let s=PC.get(id);if(s&&s.key===key)return s;$('#fInfo').textContent='Preparando otra hoja…';s=await analyzeLite(PH.list.find(p=>p.id===id));my=P.tok;return s};
+  const snaps=[];for(const id of seq){const s=await need(id);if(my!==P.tok||!P.erased)return;if(s)snaps.push(s)}seq=snaps.map(s=>s.id);
+  const first=snaps[0],autoInk=$('#fAutoInk').checked&&first.ink;const inkCol=autoInk?hex(first.ink.map(v=>Math.min(v,.85))):$('#fInk').value;$('#fSw').style.background=first.ink?hex(first.ink):'transparent';
+  const o={imp:+$('#fImp').value,vs:+$('#fVs').value,vr:+$('#fVr').value,vw:+$('#fVw').value,vg:+$('#fVg').value,vi:+$('#fVi').value,ink:inkCol,acc:$('#fAcc').value,ulTitle:$('#dUl').checked,ls:.03,slant:0,seed:P.seed,pen:+$('#fPen').value};
+  const text=$('#fText').value;let geo,res;
+  for(;;){geo=multiGeo(snaps);res=layout(text,prof,geo,o);if(!res.over)break;const nx=nextPhoto(seq);if(!nx)break;const s=await need(nx.id);if(my!==P.tok||!P.erased)return;if(!s)break;snaps.push(s);seq.push(s.id)}
+  let used=1;res.pages.forEach((pg,i)=>{if(pg&&(pg.items.length||pg.decos.length))used=i+1});const ci=seq.indexOf(cur.id);if(ci+1>used&&!P.batch){P.seq=seq.slice(0,used);const f0=PH.list.find(p=>p.id===seq[0]);if(f0){selectPhoto(f0);return}}
+  if(used<snaps.length){snaps.length=used;seq.length=used;geo=multiGeo(snaps);res=layout(text,prof,geo,o)}
+  P.seq=seq;P.out={res,snaps,o,cv:[]};P.lines=snaps[ci].lines;
+  const more=PH.list.length>seq.length?'baja el tamaño o el interlineado':'añade otra foto o baja el tamaño';
+  $('#fOver').textContent=res.over?`No caben ${res.over} caracteres: ${more}.`:seq.length>1?`El texto ocupa ${seq.length} hojas (una foto distinta en cada una).`:'';
+  const rc=pageCanvas(ci);P.rc=rc;if(!P.ec)P.ec=document.createElement('canvas');P.ec.width=P.W;P.ec.height=P.H;P.ec.getContext('2d').putImageData(P.erased,0,0);
+  renderThumbs();pagesNav();
+  const deg=P.ang*180/Math.PI;$('#fInfo').textContent=`${P.rr.length>=3?P.rr.length+' renglones detectados':'Sin renglones: se usa el interlineado manual'} · ${P.lines.length} para escribir${Math.abs(deg)>=.3?` · inclinación corregida ${deg.toFixed(1).replace('.',',')}°`:''} · ${P.W}×${P.H}px`;showPhoto();
+  if(P.again){P.again=false;photoTextQ()}}
+function pageCanvas(i){const O=P.out;if(!O||!O.snaps[i])return null;return O.cv[i]||(O.cv[i]=compose(O.snaps[i],O.res.pages[i],O.o))}
+function pagesNav(){const n=P.seq?P.seq.length:0,el=$('#fPages');el.classList.toggle('hide',n<2);if(n<2)return;const i=P.seq.indexOf(PH.cur&&PH.cur.id);$('#fPgL').textContent=`Hoja ${i+1} de ${n}`;$('#fPrev').disabled=i<=0;$('#fNext').disabled=i>=n-1}
+const goPage=async d=>{if(P.batch||!P.seq)return;const i=P.seq.indexOf(PH.cur&&PH.cur.id)+d,it=PH.list.find(p=>p.id===P.seq[i]);if(!it)return;setView('res');await selectPhoto(it)};
+$('#fPrev').onclick=()=>goPage(-1);$('#fNext').onclick=()=>goPage(1);
+const allPages=async()=>{const n=P.out?P.out.snaps.length:0,a=[];for(let i=0;i<n;i++){a.push(pageCanvas(i));await tick()}return a.filter(Boolean)};
 const photoTextD=debounce(photoText,250);
 function showPhoto(){if(!P.src)return;const src=P.view==='orig'?P.c:P.view==='erased'?P.ec:P.rc;if(!src)return;
   if($('#fMaskV').checked&&P.mask){if(!P.mc)P.mc=document.createElement('canvas');P.mc.width=P.W;P.mc.height=P.H;const x=P.mc.getContext('2d'),id=x.createImageData(P.W,P.H);for(let i=0;i<P.mask.length;i++)if(P.mask[i]){id.data[i*4]=255;id.data[i*4+1]=30;id.data[i*4+2]=60;id.data[i*4+3]=140}x.putImageData(id,0,0);fst.over=P.mc}else fst.over=null;
@@ -1395,10 +1430,11 @@ const photoTextQ=debounce(photoText,200),procMaskD=debounce(procMask,250);
 ['#fT','#fHalo','#fLines','#fKeep'].forEach(s=>$(s).addEventListener('input',procMaskD));
 $('#fSeed').onclick=()=>{P.seed=(Math.random()*1e6)|0;S.opts.fSeed=P.seed;syncSettings();photoText()};
 const pname=e=>'hoja-scrito.'+e;
-$('#fJpg').onclick=e=>withBusy(e.target,async()=>{if(!P.rc){toast('Genera primero el resultado.');return}await save(pname('jpg'),await canvasBlob(P.rc,'image/jpeg',.93))});
+const pnameN=(e,i,n)=>n>1?`hoja-scrito-${i+1}.${e}`:pname(e);
+$('#fJpg').onclick=e=>withBusy(e.target,async()=>{if(!P.rc){toast('Genera primero el resultado.');return}const cs=await allPages();for(let i=0;i<cs.length;i++)await save(pnameN('jpg',i,cs.length),await canvasBlob(cs[i],'image/jpeg',.93))});
 $('#fJpg2').onclick=e=>$('#fJpg').click();
-$('#fPng').onclick=e=>withBusy(e.target,async()=>save(pname('png'),await canvasBlob(P.rc)));
-$('#fPdf').onclick=e=>withBusy(e.target,async()=>{await loadScript(LIB.pdf);const W=P.W,H=P.H,pw=210,ph=297,s=Math.min(pw/W,ph/H);const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'});d.addImage(P.rc.toDataURL('image/jpeg',.93),'JPEG',(pw-W*s)/2,(ph-H*s)/2,W*s,H*s);await save(pname('pdf'),d.output('blob'))});
+$('#fPng').onclick=e=>withBusy(e.target,async()=>{if(!P.rc)return;const cs=await allPages();for(let i=0;i<cs.length;i++)await save(pnameN('png',i,cs.length),await canvasBlob(cs[i]))});
+$('#fPdf').onclick=e=>withBusy(e.target,async()=>{if(!P.rc)return;await loadScript(LIB.pdf);const cs=await allPages(),pw=210,ph=297,d=new window.jspdf.jsPDF({unit:'mm',format:'a4'});cs.forEach((c,i)=>{if(i)d.addPage();const s=Math.min(pw/c.width,ph/c.height);d.addImage(c.toDataURL('image/jpeg',.93),'JPEG',(pw-c.width*s)/2,(ph-c.height*s)/2,c.width*s,c.height*s)});await save(pname('pdf'),d.output('blob'))});
 
 /* ================= GUÍA ================= */
 $('#gCopy').onclick=()=>copyText($('#gTxt').textContent);
