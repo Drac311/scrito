@@ -142,6 +142,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           <label class="f"><b>Tamaño</b><input type="range" id="fSize" min=".35" max="1" step=".01" value=".82"></label>
           <label class="f"><b>Grosor</b><input type="range" id="fPen" min=".03" max=".16" step=".005" value=".045"></label>
           <label class="f"><b>Usar renglones</b><select id="fSkip"><option value="1">Todos</option><option value="2" selected>Uno sí, uno no</option></select></label>
+          <label class="f"><b>Espacio entre palabras</b><input type="range" id="fWs" min=".4" max="2.2" step=".05" value="1"></label>
           <label class="f"><b>Primer renglón</b><input type="range" id="fStart" min="-6" max="30" step="1" value="0"></label>
         </div>
         <div class="row" style="margin-top:6px"><button class="btn sm" id="fSeed">Otra variación</button><span class="note">Cambia la forma de las letras sin cambiar el texto.</span></div>
@@ -174,6 +175,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           <label class="f"><b>Grosor <span class="vv"></span></b><input type="range" id="fVw" min="0" max="1" step=".05" value="0"></label>
           <label class="f"><b>Espaciado <span class="vv"></span></b><input type="range" id="fVg" min="0" max="1" step=".05" value=".5"></label>
           <label class="f"><b>Tinta irregular <span class="vv"></span></b><input type="range" id="fVi" min="0" max="1" step=".05" value=".35"></label>
+          <label class="f"><b>Espacio entre palabras <span class="vv"></span></b><input type="range" id="fVws" min="0" max="1" step=".05" value=".4"></label>
           <label class="f"><b>Letras unidas <span class="vv"></span></b><input type="range" id="fVj" min="0" max="1" step=".05" value=".45"></label>
         </div>
           <label class="chk"><input type="checkbox" id="fNorm" checked> Igualar las letras que salieron demasiado grandes</label>
@@ -648,7 +650,7 @@ function layout(text,prof,geo,o){
     mk('h',wd.hl,()=>({t:'hl',x0:x0-U*.08,x1:x,y:Y(x0)+yoff,U:U*wd.mult,sd:(r()*1e9)|0}));
     mk('u',wd.ul,()=>({t:'ul',x0,x1:x,y:Y(x0)+yoff+U*.22,col:wd.col,U,sd:(r()*1e9)|0}));
     for(const k of['h','u'])if(span[k])span[k].yb=Y(span[k].x1)+yoff+(k==='u'?U*.22:0)}
-  function space(mult){if(lineHasText)x+=U*(.38+gs()*.16*VG+(r()-.5)*.05*imp)*mult}
+  function space(mult){if(lineHasText)x+=U*Math.max(.12,.38*(o.ws??1)+gs()*.16*VG+gs()*.2*(o.vws??0)+(r()-.5)*.05*imp)*mult}
   function obj(w,make){if(stop){over++;return}if(lineHasText&&x+w>L.x1){nl();if(stop){over++;return}}if(!lineHasText)lineAlign=curAlign;const x0=x,d=make(x0,Y(x0)+yoff);if(d){d.sd=(r()*1e9)|0;page().decos.push(d)}lineHasText=true;x+=w;span.h=span.u=null}
   function special(run,mult,base){if(run.sp==='math'){mathInline(run,mult,base);return}const col=colOf(run.col||base),u=U*mult;
     if(run.sp==='blank'){const w=u*.5*(run.n||10);obj(w,(x0,y)=>({t:'blank',x0,x1:x0+w,y:y+u*.06,yb:Y(x0+w)+yoff+u*.06,col,U:u}));x+=u*.15}
@@ -1284,7 +1286,7 @@ async function photoText1(){if(!P.erased)return;if(P.batch){P.again=true;return}
   const need=async id=>{let s=PC.get(id);if(s&&s.key===key)return s;$('#fInfo').textContent='Preparando otra hoja…';s=await analyzeLite(PH.list.find(p=>p.id===id));my=P.tok;return s};
   const snaps=[];for(const id of seq){const s=await need(id);if(my!==P.tok||!P.erased)return;if(s)snaps.push(s)}seq=snaps.map(s=>s.id);
   const first=snaps[0],autoInk=$('#fAutoInk').checked&&first.ink;const inkCol=autoInk?hex(first.ink.map(v=>Math.min(v,.85))):$('#fInk').value;$('#fSw').style.background=first.ink?hex(first.ink):'transparent';
-  const o={imp:+$('#fImp').value,vs:+$('#fVs').value,vr:+$('#fVr').value,vw:+$('#fVw').value,vg:+$('#fVg').value,vi:+$('#fVi').value,vj:+$('#fVj').value,ink:inkCol,acc:$('#fAcc').value,ulTitle:true,ls:.03,slant:0,seed:P.seed,pen:+$('#fPen').value};
+  const o={imp:+$('#fImp').value,vs:+$('#fVs').value,vr:+$('#fVr').value,vw:+$('#fVw').value,vg:+$('#fVg').value,vi:+$('#fVi').value,vj:+$('#fVj').value,ws:+$('#fWs').value,vws:+$('#fVws').value,ink:inkCol,acc:$('#fAcc').value,ulTitle:true,ls:.03,slant:0,seed:P.seed,pen:+$('#fPen').value};
   const text=$('#fText').value;let geo,res;
   for(;;){geo=multiGeo(snaps);res=layout(text,prof,geo,o);if(!res.over)break;const nx=nextPhoto(seq);if(!nx)break;const s=await need(nx.id);if(my!==P.tok||!P.erased)return;if(!s)break;snaps.push(s);seq.push(s.id)}
   let used=1;res.pages.forEach((pg,i)=>{if(pg&&(pg.items.length||pg.decos.length))used=i+1});const ci=seq.indexOf(cur.id);if(ci+1>used&&!P.batch){P.seq=seq.slice(0,used);const f0=PH.list.find(p=>p.id===seq[0]);if(f0){selectPhoto(f0);return}}
@@ -1306,7 +1308,7 @@ function showPhoto(){if(!P.src)return;const src=P.view==='orig'?P.c:P.view==='er
   if($('#fMaskV').checked&&P.mask){if(!P.mc)P.mc=document.createElement('canvas');P.mc.width=P.W;P.mc.height=P.H;const x=P.mc.getContext('2d'),id=x.createImageData(P.W,P.H);for(let i=0;i<P.mask.length;i++)if(P.mask[i]){id.data[i*4]=255;id.data[i*4+1]=30;id.data[i*4+2]=60;id.data[i*4+3]=140}x.putImageData(id,0,0);fst.over=P.mc}else fst.over=null;
   fst.src=src;fst.draw()}
 const photoTextQ=debounce(photoText,200),procMaskD=debounce(procMask,250);
-['#fSize','#fPen','#fStart','#fSkip','#fML','#fMR','#fSp','#fBlur','#fInt','#fImp','#fVs','#fVr','#fVw','#fVg','#fVi','#fVj','#fInk','#fAcc','#fAutoInk','#fFit'].forEach(s=>$(s).addEventListener('input',photoTextQ));
+['#fSize','#fPen','#fStart','#fSkip','#fML','#fMR','#fSp','#fBlur','#fInt','#fImp','#fVs','#fVr','#fVw','#fVg','#fVi','#fVj','#fWs','#fVws','#fInk','#fAcc','#fAutoInk','#fFit'].forEach(s=>$(s).addEventListener('input',photoTextQ));
 ['#fT','#fHalo','#fLines','#fKeep'].forEach(s=>$(s).addEventListener('input',procMaskD));
 $('#fSeed').onclick=()=>{P.seed=(Math.random()*1e6)|0;S.opts.fSeed=P.seed;syncSettings();photoText()};
 const pname=e=>'hoja-scrito.'+e;
@@ -1343,7 +1345,7 @@ window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
 function vvAll(){for(const el of $$('.three input[type=range]')){const v=+el.value,sp=el.parentElement.querySelector('.vv');if(sp)sp.textContent=v===0?'· desactivado':'· '+Math.round(v*100)+'%'}}
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('.three'))vvAll()});
 /* --- todos los ajustes se guardan --- */
-const UI_IDS=['fNorm','fVg','fVi','fVj','fT','fHalo','fLines','fKeep','fFit','fSize','fPen','fStart','fSkip','fML','fMR','fSp','fBlur','fInt','fImp','fVs','fVr','fVw','fAutoInk','fInk','fAcc','fRandom','fHQ','fMaskV','fBs','scT','scTxt'];
+const UI_IDS=['fNorm','fVg','fVi','fVj','fWs','fVws','fT','fHalo','fLines','fKeep','fFit','fSize','fPen','fStart','fSkip','fML','fMR','fSp','fBlur','fInt','fImp','fVs','fVr','fVw','fAutoInk','fInk','fAcc','fRandom','fHQ','fMaskV','fBs','scT','scTxt'];
 const SEGS=['fView','lMode','fTool'];
 function applyUI(ui){if(!ui)return;for(const id of UI_IDS){if(!(id in ui))continue;const el=$('#'+id);if(!el)continue;if(el.type==='checkbox')el.checked=!!ui[id];else el.value=ui[id]}
   if(ui.fBs)fst.bs=+ui.fBs;for(const sg of SEGS){const v=ui['seg_'+sg];if(!v)continue;const b=$(`#${sg} button[data-v="${v}"]`);if(b&&b.getAttribute('aria-pressed')!=='true')b.click()}}
