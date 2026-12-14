@@ -59,6 +59,15 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 
 La pestaña **Guía** tiene la explicación completa de todos los formatos, actividades y sintaxis, con un botón para copiarla (por ejemplo, para pegarla en un asistente de IA y que escriba apuntes ya con formato).
 
+### Letra natural
+
+- Cada letra sale con su propio tamaño, giro y grosor (y cada palabra con su propia inclinación y presión), para que no parezca una tipografía. Se regula en "Variación de las letras" (Tamaño, Giro, Grosor), tanto en Documento como en Foto final.
+- Varias versiones de cada letra: "Guardar otra versión" al dibujar, varias plantillas rellenas subidas a la vez, o la misma letra varias veces al escanear apuntes. Al escribir se alterna entre versiones sin repetir la misma dos veces seguidas. Cada letra muestra cuántas versiones tiene.
+
+### Ajustes guardados
+
+Todos los ajustes se guardan solos: los del documento, los de Foto final (borrado, tamaño, márgenes, desenfoque, tinta, foto al azar, vista...), los de Mi letra y los de G-code. En claude.ai también se sincronizan con tu cuenta.
+
 **Mis documentos**: todo se guarda solo mientras escribes (texto, ajustes, letra elegida y texto de Foto final).
 - Nuevo, Duplicar, buscar, abrir y eliminar documentos.
 - Copia de seguridad: exporta o importa tus letras y documentos en un archivo `.json` para pasarlos a otro dispositivo.

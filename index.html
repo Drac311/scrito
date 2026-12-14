@@ -50,6 +50,7 @@ select,input[type=text],input[type=number],textarea{background:var(--card);borde
 textarea{min-height:190px;resize:vertical;line-height:1.45}
 input[type=range]{width:100%;accent-color:var(--band)}
 input[type=color]{width:44px;height:40px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--card)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
 .chk{display:flex;gap:8px;align-items:center;font-size:15px;margin:8px 0}
 .chk input{width:20px;height:20px;accent-color:var(--band)}
@@ -165,6 +166,12 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           <label class="f"><b>Interlineado</b><input type="range" id="dSp" min="6" max="14" step=".5" value="8"></label>
         </div>
         <label class="f"><b>Imperfección <span id="vImp"></span></b><input type="range" id="dImp" min="0" max="1" step=".05" value=".45"></label>
+        <p class="note" style="margin:6px 0 0"><b style="color:var(--ink)">Variación de las letras</b>: cada letra sale distinta, como a mano.</p>
+        <div class="three">
+          <label class="f"><b>Tamaño</b><input type="range" id="dVs" min="0" max="1" step=".05" value=".6"></label>
+          <label class="f"><b>Giro</b><input type="range" id="dVr" min="0" max="1" step=".05" value=".6"></label>
+          <label class="f"><b>Grosor</b><input type="range" id="dVw" min="0" max="1" step=".05" value=".6"></label>
+        </div>
         <details class="more"><summary>Más ajustes</summary>
           <div class="two">
             <label class="f"><b>Grosor del trazo</b><input type="range" id="dPen" min=".03" max=".14" step=".005" value=".07"></label>
@@ -256,6 +263,12 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           <label class="f"><b>Intensidad</b><input type="range" id="fInt" min=".4" max="1" step=".02" value=".92"></label>
           <label class="f"><b>Imperfección</b><input type="range" id="fImp" min="0" max="1" step=".05" value=".45"></label>
         </div>
+        <p class="note" style="margin:6px 0 0"><b style="color:var(--ink)">Variación de las letras</b></p>
+        <div class="three">
+          <label class="f"><b>Tamaño</b><input type="range" id="fVs" min="0" max="1" step=".05" value=".6"></label>
+          <label class="f"><b>Giro</b><input type="range" id="fVr" min="0" max="1" step=".05" value=".6"></label>
+          <label class="f"><b>Grosor</b><input type="range" id="fVw" min="0" max="1" step=".05" value=".6"></label>
+        </div>
         <div class="row">
           <label class="chk"><input type="checkbox" id="fAutoInk" checked> Color de tinta de la foto <span class="sw" id="fSw"></span></label>
           <input type="color" id="fInk" value="#1c2f8f" aria-label="Color de tinta">
@@ -306,6 +319,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
 <style>
 .chips{display:flex;flex-wrap:wrap;gap:5px}
 .chips button{width:38px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:19px;padding:0;font-family:Caveat,cursive}
+.chips button{position:relative}.chips sup{position:absolute;top:-6px;right:-6px;background:var(--band);color:#fff;font:700 10px/16px Figtree,sans-serif;min-width:16px;height:16px;border-radius:8px;padding:0 3px}
 .chips button.ok{background:color-mix(in srgb,var(--ok) 18%,var(--card));border-color:var(--ok)}
 .chips button.cur{outline:3px solid var(--band)}
 #dc{width:100%;max-width:440px;aspect-ratio:1;display:block;margin:0 auto;background:#fff;border-radius:12px;touch-action:none;border:1px solid var(--line)}
@@ -344,9 +358,10 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
         <button class="btn" id="dcPrev">‹ Anterior</button>
         <button class="btn" id="dcUndo">Deshacer</button>
         <button class="btn" id="dcClr">Limpiar</button>
+        <button class="btn" id="dcSave2">Guardar otra versión</button>
         <button class="btn pri" id="dcSave">Guardar y siguiente ›</button>
       </div>
-      <p class="note" style="text-align:center">Guardar otra vez el mismo carácter añade una variante.</p>
+      <p class="note" style="text-align:center" id="dcVn">Puedes guardar varias versiones de cada letra: al escribir se elige una distinta cada vez.</p>
       <div class="vars" id="dcVars"></div>
     </div>
 
@@ -357,12 +372,13 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           <ol class="steps">
             <li>Descarga la plantilla e imprímela en A4 sin escalar.</li>
             <li>Escribe cada carácter en su casilla con bolígrafo oscuro, sobre la línea de base.</li>
+            <li>¿Quieres varias versiones de cada letra? Rellena la plantilla 2 o 3 veces y súbelas todas juntas: cada una añade una versión.</li>
             <li>Haz una foto recta y con luz, con las 4 marcas negras visibles, y súbela.</li>
           </ol>
           <div class="row" style="margin-top:12px">
             <button class="btn" id="tplPdf">Descargar plantilla PDF</button>
             <button class="btn" id="tplPng">PNG</button>
-            <label class="btn pri" style="display:inline-flex;align-items:center">Subir plantilla rellena<input type="file" id="tplFile" accept="image/*" hidden></label>
+            <label class="btn pri" style="display:inline-flex;align-items:center">Subir plantillas rellenas<input type="file" id="tplFile" accept="image/*" multiple hidden></label>
           </div>
         </div>
       </div>
@@ -600,12 +616,14 @@ async function dbLoad(){
   for(const s of ps.docs){const m=s.data(),id=s.id.slice(6);seen.add(id);const gs=await DB.doc('data/users/'+UIDV+'/'+s.id).collection('g').limit(1000).get();const glyphs={};for(const g of gs.docs){const d=g.data();if(d&&d.c)glyphs[d.c]=d.v}
     const loc=S.profiles.find(p=>p.id===id);if(loc){if(!loc.up||m.up>=loc.up){loc.name=m.name;loc.glyphs=glyphs;loc.up=m.up}}else S.profiles.push({id,name:m.name,glyphs,up:m.up})}
   for(const p of S.profiles)if(!p.builtin&&!p.temp&&!seen.has(p.id))await dbSaveProfile(p,Object.keys(p.glyphs));
+  try{const st=await DB.doc('data/users/'+UIDV+'/settings').get();if(st.exists){const ro=st.data().opts||{};if((ro.up||0)>(S.opts.up||0)){const keep={curDoc:S.opts.curDoc};Object.assign(S.opts,ro,ro.curDoc?{}:keep);saveOpts();applyUI(S.opts.ui);if(S.opts.fSeed)P.seed=S.opts.fSeed;if(P.src)procMask()}}}catch(e){}
   const ds=await col.where('type','==','doc').get();const dseen=new Set();
   for(const s of ds.docs){const d={...s.data()};delete d.type;dseen.add(d.id);const i=S.docs.findIndex(x=>x.id===d.id);if(i<0)S.docs.push(d);else if((d.up||0)>=(S.docs[i].up||0))S.docs[i]=d}
   for(const d of S.docs)if(!dseen.has(d.id))await dbSaveDoc(d);
   cacheLocal();for(const p of S.profiles)await prepProfile(p);refreshProfiles();renderSaved();renderDoc();
 }
 function saveOpts(){LS.set('as_opts',S.opts)}
+let setTimer=null;function syncSettings(){S.opts.up=Date.now();saveOpts();clearTimeout(setTimer);setTimer=setTimeout(async()=>{if(!DB)return;try{const o={...S.opts};delete o.text;await DB.doc('data/users/'+UIDV+'/settings').set({type:'settings',opts:JSON.parse(JSON.stringify(o))})}catch(e){}},1500)}
 
 /* ================= glifos ================= */
 const FS=1.42;let fontReady=false;const mctx=document.createElement('canvas').getContext('2d');const fcache={};
@@ -615,7 +633,7 @@ const MARK={ac:[[-.05,.04,.08,-.1]],gr:[[.05,.04,-.08,-.1]],di:[[-.09,0],[.09,0]
 const QUOTE={'“':'"','”':'"','‘':"'",'’':"'",'«':'"','»':'"','–':'-','—':'-','…':'.'};
 function pick(p,ch,r){
   if(p.builtin)return fontGlyph(ch);
-  const G=p.glyphs,v=G[ch];if(v&&v.length)return v[(r()*v.length)|0];
+  const G=p.glyphs,v=G[ch];if(v&&v.length){if(v.length===1)return v[0];const L=pick.last||(pick.last={}),k=p.id+ch;let i=(r()*v.length)|0;if(i===L[k])i=(i+1+((r()*(v.length-1))|0))%v.length;L[k]=i;return v[i]}
   if(QUOTE[ch])return pick(p,QUOTE[ch],r);
   const ac=ACC[ch];if(ac){const b=pick(p,ac[0],r);return{k:'c',b,m:ac[1],up:ac[0]!==ac[0].toLowerCase(),a:b.a}}
   const lo=ch.toLowerCase(),up=ch.toUpperCase();
@@ -628,12 +646,12 @@ function tinted(g,col){let m=tintC.get(g.d);if(!m){m=new Map();tintC.set(g.d,m)}
 function strokePath(ctx,pts,r,w){if(pts.length===2){ctx.beginPath();ctx.arc(pts[0],pts[1],ctx.lineWidth*.5,0,7);ctx.fill();return}
   const ox=(r()-.5)*w*.03,oy=(r()-.5)*w*.03,ph=r()*6,P=[];for(let i=0;i<pts.length;i+=2){const k=i/2;P.push(pts[i]+ox+Math.sin(k*.7+ph)*w*.008,pts[i+1]+oy+Math.cos(k*.6+ph)*w*.008)}
   ctx.beginPath();ctx.moveTo(P[0],P[1]);if(P.length===4){ctx.lineTo(P[2],P[3])}else{for(let i=2;i<P.length-2;i+=2){const mx=(P[i]+P[i+2])/2,my=(P[i+1]+P[i+3])/2;ctx.quadraticCurveTo(P[i],P[i+1],mx,my)}ctx.lineTo(P[P.length-2],P[P.length-1])}ctx.stroke()}
-function drawG(ctx,g,col,pen,r,imp,bd){
-  if(g.k==='s'){ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=pen*(1+(r()-.5)*.25*imp);ctx.lineCap='round';ctx.lineJoin='round';for(const s of g.s)strokePath(ctx,s,r,imp)}
-  else if(g.k==='b'){const t=tinted(g,col);if(t){ctx.drawImage(t,g.x0,g.y0,g.w,g.h);if(bd){ctx.drawImage(t,g.x0+.028,g.y0,g.w,g.h);ctx.drawImage(t,g.x0+.014,g.y0-.014,g.w,g.h)}}}
-  else if(g.k==='f'){ctx.save();ctx.scale(.01,.01);ctx.fillStyle=col;ctx.font=(FS*100)+'px Caveat, cursive';ctx.fillText(g.ch,2,0);if(bd){ctx.strokeStyle=col;ctx.lineWidth=4.5;ctx.lineJoin='round';ctx.strokeText(g.ch,2,0)}ctx.restore()}
-  else if(g.k==='z'){ctx.save();ctx.scale(g.s,g.s);drawG(ctx,g.b,col,pen/g.s,r,imp,bd);ctx.restore()}
-  else if(g.k==='c'){drawG(ctx,g.b,col,pen,r,imp,bd);ctx.save();ctx.translate(g.b.a*.47,g.up?-1.08:-.64);ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=g.b.k==='f'?.085*(bd?1.5:1):pen;ctx.lineCap='round';for(const s of MARK[g.m])strokePath(ctx,s,r,imp*.5);ctx.restore()}}
+function drawG(ctx,g,col,pen,r,imp,bd,th=1){
+  if(g.k==='s'){ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineCap='round';ctx.lineJoin='round';for(const s of g.s){ctx.lineWidth=pen*th*(1+(r()-.5)*.22*imp);strokePath(ctx,s,r,imp)}}
+  else if(g.k==='b'){const t=tinted(g,col);if(t){const a0=ctx.globalAlpha;if(th<.97)ctx.globalAlpha=a0*(.55+.45*th);ctx.drawImage(t,g.x0,g.y0,g.w,g.h);ctx.globalAlpha=a0;if(th>1.04){const d=Math.min(.05,(th-1)*.075),an=r()*6;ctx.drawImage(t,g.x0+Math.cos(an)*d,g.y0+Math.sin(an)*d,g.w,g.h);if(th>1.22)ctx.drawImage(t,g.x0-Math.cos(an+.8)*d,g.y0-Math.sin(an+.8)*d,g.w,g.h)}if(bd){ctx.drawImage(t,g.x0+.028,g.y0,g.w,g.h);ctx.drawImage(t,g.x0+.014,g.y0-.014,g.w,g.h)}}}
+  else if(g.k==='f'){ctx.save();ctx.scale(.01,.01);ctx.fillStyle=col;ctx.font=(FS*100)+'px Caveat, cursive';if(th<.97)ctx.globalAlpha*=(.6+.4*th);ctx.fillText(g.ch,2,0);if(th>1.04){ctx.strokeStyle=col;ctx.lineWidth=(th-1)*14;ctx.lineJoin='round';ctx.strokeText(g.ch,2,0)}if(bd){ctx.strokeStyle=col;ctx.lineWidth=4.5;ctx.lineJoin='round';ctx.strokeText(g.ch,2,0)}ctx.restore()}
+  else if(g.k==='z'){ctx.save();ctx.scale(g.s,g.s);drawG(ctx,g.b,col,pen/g.s,r,imp,bd,th);ctx.restore()}
+  else if(g.k==='c'){drawG(ctx,g.b,col,pen,r,imp,bd,th);ctx.save();ctx.translate(g.b.a*.47,g.up?-1.08:-.64);ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=g.b.k==='f'?.085*(bd?1.5:1):pen;ctx.lineCap='round';for(const s of MARK[g.m])strokePath(ctx,s,r,imp*.5);ctx.restore()}}
 
 /* ================= maquetación ================= */
 const COLORS={black:'#1b1b1b',negro:'#1b1b1b',blue:'ink',azul:'ink',red:'#c62828',rojo:'#c62828',green:'#1b7f3b',verde:'#1b7f3b',purple:'#6a1b9a',morado:'#6a1b9a',violet:'#6a1b9a',violeta:'#6a1b9a',orange:'#e65100',naranja:'#e65100',pink:'#d81b60',rosa:'#d81b60',gray:'#5f6368',grey:'#5f6368',gris:'#5f6368',brown:'#6d4c41',marron:'#6d4c41',yellow:'#c79100',amarillo:'#c79100',cyan:'#0288d1',celeste:'#0288d1',lightblue:'#0288d1',darkblue:'#0d1b6b',azuloscuro:'#0d1b6b',white:'#ffffff',blanco:'#ffffff'};
@@ -696,8 +714,11 @@ function layout(text,prof,geo,o){
     const pg=page(),Lc=L;ls={p,i:pg.items.length,d:pg.decos.length,x0:L.x0,x1:L.x1,Y:xx=>Lc.yAt?Lc.yAt(xx):Lc.y};
     x=L.x0+(r()-.5)*U*.25*imp;slope=(r()-.5)*.012*imp;yoff=(r()-.5)*U*.06*imp;lineHasText=false;lineAlign='l';span.h=span.u=null}
   nl();
-  function word(chars,mult,st,indent,base){
-    const gl=chars.map(ch=>{const g=pick(prof,ch,r);const sc=mult*(1+(r()-.5)*.1*imp);return{g,sc}});
+  pick.last={};const VS=o.vs??.6,VR=o.vr??.6,VW=o.vw??.6,gs=()=>(r()+r()+r()-1.5)/1.5;let wS=1,wR=0,wT=1;
+  const newWord=()=>{wS=1+gs()*.14*VS;wR=gs()*.1*VR;wT=1+gs()*.35*VW};
+  const vary=mult=>({sc:mult*wS*clamp(1+gs()*.34*VS,.7,1.35),rot:wR+gs()*.24*VR,th:clamp(wT*(1+gs()*.75*VW),.5,1.9)});
+  function word(chars,mult,st,indent,base){newWord();
+    const gl=chars.map(ch=>{const g=pick(prof,ch,r);return{g,...vary(mult)}});
     let w=0;for(const q of gl)w+=q.g.a*q.sc*U+o.ls*U;
     return{gl,w,col:colOf(st.col||base),hl:!!st.hl,ul:!!(st.ul||st.tu),b:!!st.b,mult,indent}}
   function place(wd){
@@ -709,7 +730,7 @@ function layout(text,prof,geo,o){
     for(const q of wd.gl){
       if(x+q.g.a*q.sc*U>L.x1+U*.2&&wd.w>lineW){nl();if(stop){over++;continue}lineAlign=curAlign;x+=wd.indent}
       const y=Y(x)+yoff+slope*(x-L.x0)+(r()-.5)*U*.05*imp,w=q.g.a*q.sc*U;
-      page().items.push({g:q.g,x,y,w,s:q.sc*U,rot:(r()-.5)*.07*imp,sk:o.slant,col:wd.col,al:1-r()*.18*imp,sd:(r()*1e9)|0,pw:wd.b?1.7:1});
+      page().items.push({g:q.g,x,y,w,s:q.sc*U,rot:q.rot,th:q.th,sk:o.slant,col:wd.col,al:1-r()*.18*imp,sd:(r()*1e9)|0,pw:wd.b?1.7:1});
       x+=w+o.ls*U+(r()-.5)*U*.04*imp}
     lineHasText=true;
     const mk=(k,on,make)=>{if(!on){span[k]=null;return}const sp=span[k];if(sp&&sp.pg===p&&sp.li===li&&(k!=='u'||sp.col===wd.col)){sp.x1=x}else{const d=make();d.pg=p;d.li=li;page().decos.push(d);span[k]=d}};
@@ -727,19 +748,19 @@ function layout(text,prof,geo,o){
     for(const run of rs){const st=extra?{...run,...extra}:run;if(run.sp){special(st,mult,base);continue}for(const pt of run.s.split(/( )/)){if(!pt)continue;if(pt===' '){space(mult);continue}place(word([...pt],mult,st,indent,base))}}}
   let actN=0;
   function synBlock(b){const T=b.tree,lh=geo.lh;if(!T.words.length)return;let m=1,px,ws,lab,tot;
-    const SPG={a:0,k:'sp'},mkW=(rs,mm)=>{const gl=[];for(const run of rs)for(const ch of run.s){if(/\s/.test(ch)){if(gl.length&&!gl[gl.length-1].sp)gl.push({g:{...SPG,a:.4},sc:mm,sp:1});continue}const g=pick(prof,ch,r);gl.push({g,sc:mm*(1+(r()-.5)*.1*imp),col:colOf(run.col||'ink'),b:!!run.b})}let w=0;for(const q of gl)w+=q.g.a*q.sc*U+(q.sp?0:o.ls*U);return{gl,w}};
+    const SPG={a:0,k:'sp'},mkW=(rs,mm)=>{const gl=[];for(const run of rs)for(const ch of run.s){if(/\s/.test(ch)){if(gl.length&&!gl[gl.length-1].sp)gl.push({g:{...SPG,a:.4},sc:mm,sp:1});continue}const g=pick(prof,ch,r);gl.push({g,...vary(mm),col:colOf(run.col||'ink'),b:!!run.b})}let w=0;for(const q of gl)w+=q.g.a*q.sc*U+(q.sp?0:o.ls*U);return{gl,w}};
     const build=()=>{ws=T.words.map(w=>mkW(w.runs,m));lab=T.groups.map(g=>mkW(g.label,m*.72));px=[];let xx=0;ws.forEach((w,i)=>{const pun=i&&/^[.,;:!?…)»”]+$/.test(T.words[i].runs.map(q=>q.s).join(''));if(pun)xx-=U*m*.38;px.push(xx);xx+=w.w+U*m*.45});
       const order=T.groups.map((g,i)=>i).sort((a2,b2)=>T.groups[a2].row-T.groups[b2].row);
       for(const gi of order){const g=T.groups[gi],span=px[g.b]+ws[g.b].w-px[g.a],need=lab[gi].w+U*m*.55;if(span<need){const d=(need-span)/2;for(let i=g.a;i<px.length;i++)px[i]+=d;for(let i=g.b+1;i<px.length;i++)px[i]+=d}}
       tot=px[px.length-1]+ws[ws.length-1].w};
     build();const avail=L.x1-L.x0-U*.5;for(let k=0;k<3&&tot>avail;k++){m*=avail/tot*.98;build()}
     lineAlign='l';lineHasText=true;const X0=L.x0+U*.25,y0line=L;
-    ws.forEach((w,i)=>{let xx=X0+px[i];for(const q of w.gl){if(q.sp){xx+=q.g.a*q.sc*U;continue}const y=Y(xx)+yoff+(r()-.5)*U*.05*imp,ww=q.g.a*q.sc*U;page().items.push({g:q.g,x:xx,y,w:ww,s:q.sc*U,rot:(r()-.5)*.07*imp,sk:o.slant,col:q.col,al:1-r()*.18*imp,sd:(r()*1e9)|0,pw:q.b?1.7:1});xx+=ww+o.ls*U}});
+    ws.forEach((w,i)=>{let xx=X0+px[i];for(const q of w.gl){if(q.sp){xx+=q.g.a*q.sc*U;continue}const y=Y(xx)+yoff+(r()-.5)*U*.05*imp,ww=q.g.a*q.sc*U;page().items.push({g:q.g,x:xx,y,w:ww,s:q.sc*U,rot:q.rot,th:q.th,sk:o.slant,col:q.col,al:1-r()*.18*imp,sd:(r()*1e9)|0,pw:q.b?1.7:1});xx+=ww+o.ls*U}});
     for(let row=1;row<=T.rows;row++){nl();if(stop){over+=T.groups.filter(g=>g.row>=row).length;return}lineHasText=true;
       T.groups.forEach((g,gi)=>{if(g.row!==row)return;const gx0=X0+px[g.a]-U*m*.2,gx1=X0+px[g.b]+ws[g.b].w+U*m*.2,col=lab[gi].gl.find(q=>q.col!==o.ink)?.col||o.ink;
         page().decos.push(b.style==='br'?{t:'sbr',x0:gx0,x1:gx1,y0:Y(gx0)-lh*.92,y0b:Y(gx1)-lh*.92,y1:Y(gx0)-lh*.62,y1b:Y(gx1)-lh*.62,col,U:U*m,sd:(r()*1e9)|0}
           :{t:'sbox',x0:gx0,x1:gx1,y0:Y(gx0)-lh*.86,y0b:Y(gx1)-lh*.86,y1:Y(gx0)+lh*.1,y1b:Y(gx1)+lh*.1,col,U:U*m,sd:(r()*1e9)|0});
-        let xx=(gx0+gx1)/2-lab[gi].w/2;const lift=b.style==='br'?lh*.02:lh*.16;for(const q of lab[gi].gl){if(q.sp){xx+=q.g.a*q.sc*U;continue}const ww=q.g.a*q.sc*U;page().items.push({g:q.g,x:xx,y:Y(xx)+yoff-lift+(r()-.5)*U*.04*imp,w:ww,s:q.sc*U,rot:(r()-.5)*.07*imp,sk:o.slant,col:q.col,al:1-r()*.18*imp,sd:(r()*1e9)|0,pw:q.b?1.7:1});xx+=ww+o.ls*U}})}}
+        let xx=(gx0+gx1)/2-lab[gi].w/2;const lift=b.style==='br'?lh*.02:lh*.16;for(const q of lab[gi].gl){if(q.sp){xx+=q.g.a*q.sc*U;continue}const ww=q.g.a*q.sc*U;page().items.push({g:q.g,x:xx,y:Y(xx)+yoff-lift+(r()-.5)*U*.04*imp,w:ww,s:q.sc*U,rot:q.rot,th:q.th,sk:o.slant,col:q.col,al:1-r()*.18*imp,sd:(r()*1e9)|0,pw:q.b?1.7:1});xx+=ww+o.ls*U}})}}
   const ulT=o.ulTitle!==false;let firstBlock=true,gap=false,prevT=null;
   const cnt=b=>{if(b.t==='syn')return b.tree.words.length;let n=0;for(const ln of b.lines||[b])for(const r2 of ln.runs||[])n+=r2.s.replace(/\s/g,'').length;return n};
   for(const b of parseDoc(text)){
@@ -780,7 +801,7 @@ function drawPage(ctx,pg,o,penU){
     if(d.t==='ul'){ctx.strokeStyle=d.col;ctx.lineWidth=d.U*penU*.9;{const yb=d.yb??d.y;wob(ctx,[[d.x0-d.U*.1,d.y],[(d.x0+d.x1)/2,(d.y+yb)/2+(r()-.5)*d.U*.08],[d.x1+d.U*.1,yb+(r()-.5)*d.U*.1]],r,d.U*.05)}}
     if(DECO[d.t]){ctx.strokeStyle=d.col;ctx.fillStyle=d.col;ctx.lineWidth=d.U*penU*.85;ctx.lineJoin='round';for(const pl of DECO[d.t](d,r))wob(ctx,pl,r,d.U*.05)}
     if(d.t==='box'){ctx.strokeStyle=d.col;ctx.lineWidth=d.U*penU*.85;const j=()=>(r()-.5)*d.U*.12;{const y0b=d.y0b??d.y0,y1b=d.y1b??d.y1;wob(ctx,[[d.x0-d.U*.08,d.y0+j()],[d.x1+j(),y0b+j()],[d.x1+j(),y1b+j()],[d.x0+j(),d.y1+j()],[d.x0+j(),d.y0-d.U*.1]],r,d.U*.08)}}}
-  for(const it of pg.items){const r=mulberry(it.sd);ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);if(it.sk)ctx.transform(1,0,-it.sk,1,0,0);ctx.scale(it.s,it.s);ctx.globalAlpha=it.al;drawG(ctx,it.g,it.col,penU*(it.pw||1),r,o.imp,it.pw>1);ctx.restore()}
+  for(const it of pg.items){const r=mulberry(it.sd);ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);if(it.sk)ctx.transform(1,0,-it.sk,1,0,0);ctx.scale(it.s,it.s);ctx.globalAlpha=it.al;drawG(ctx,it.g,it.col,penU*(it.pw||1),r,o.imp,it.pw>1,it.th||1);ctx.restore()}
   ctx.globalAlpha=1}
 
 /* ================= papel ================= */
@@ -822,11 +843,11 @@ La célula es la (Color_Black: unidad básica) de todos los seres vivos. Puede s
 Las células vegetales además tienen pared celular y cloroplastos, que permiten la fotosíntesis.
 (Right: (Color_Gray: 14 de diciembre))`;
 const D={seed:7,pages:[],cur:null};
-const dIds=['dImp','dSize','dSp','dPen','dSlant','dLs','dMar','dInk','dAcc'],dKey={dImp:'imp',dSize:'size',dSp:'sp',dPen:'pen',dSlant:'slant',dLs:'ls',dMar:'mar',dInk:'ink',dAcc:'acc'};
+const dIds=['dImp','dSize','dSp','dPen','dSlant','dLs','dMar','dInk','dAcc','dVs','dVr','dVw'],dKey={dVs:'vs',dVr:'vr',dVw:'vw',dImp:'imp',dSize:'size',dSp:'sp',dPen:'pen',dSlant:'slant',dLs:'ls',dMar:'mar',dInk:'ink',dAcc:'acc'};
 let paper='lined';
 function segInit(id,val,cb){const el=$(id);const set=v=>{for(const b of el.children)b.setAttribute('aria-pressed',b.dataset.v===v)};set(val);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;set(b.dataset.v);cb(b.dataset.v)});return set}
 const setPaperBtn=segInit('#dPaper',paper,v=>{paper=v;touch();renderDoc()});
-function dOpts(){return{paper,imp:+$('#dImp').value,size:+$('#dSize').value,sp:+$('#dSp').value,pen:+$('#dPen').value,slant:+$('#dSlant').value,ls:+$('#dLs').value,mar:+$('#dMar').value,ink:$('#dInk').value,acc:$('#dAcc').value,ulTitle:$('#dUl').checked,seed:D.seed}}
+function dOpts(){return{paper,imp:+$('#dImp').value,size:+$('#dSize').value,sp:+$('#dSp').value,pen:+$('#dPen').value,slant:+$('#dSlant').value,ls:+$('#dLs').value,mar:+$('#dMar').value,ink:$('#dInk').value,acc:$('#dAcc').value,ulTitle:$('#dUl').checked,vs:+$('#dVs').value,vr:+$('#dVr').value,vw:+$('#dVw').value,seed:D.seed}}
 let rendering=0;
 async function renderDoc(){
   const my=++rendering;const o=dOpts(),prof=curProf('#dProf');await prepProfile(prof);if(my!==rendering)return;
@@ -921,7 +942,7 @@ $('#xSvg').onclick=e=>withBusy(e.target,async()=>{const o=D.o,files=[];
     if(o.paper==='grid'){const c=o.sp/2;for(let y=g.top%c;y<297;y+=c)s+=`<line x1="0" x2="210" y1="${f2(y)}" y2="${f2(y)}" stroke="#b6d0ec" stroke-width=".16"/>`;for(let x=(210%c)/2;x<210;x+=c)s+=`<line y1="0" y2="297" x1="${f2(x)}" x2="${f2(x)}" stroke="#b6d0ec" stroke-width=".16"/>`}
     for(const d of pg.decos){if(d.t==='hl')s+=`<rect x="${f2(d.x0)}" y="${f2(d.y-d.U*.58)}" width="${f2(d.x1-d.x0)}" height="${f2(d.U*.72)}" fill="#ffe14d" opacity=".6"/>`;if(d.t==='ul')s+=`<line x1="${f2(d.x0)}" x2="${f2(d.x1)}" y1="${f2(d.y)}" y2="${f2(d.y)}" stroke="${d.col}" stroke-width="${f2(d.U*o.pen*.9)}" stroke-linecap="round"/>`;if(DECO[d.t]){const r=mulberry(d.sd);for(const pl of DECO[d.t](d,r))s+=`<polyline points="${pl.map(q=>f2(q[0])+','+f2(q[1])).join(' ')}" fill="none" stroke="${d.col}" stroke-width="${f2(d.U*o.pen*.85)}" stroke-linecap="round" stroke-linejoin="round"/>`}if(d.t==='box')s+=`<rect x="${f2(d.x0)}" y="${f2(d.y0)}" width="${f2(d.x1-d.x0)}" height="${f2(d.y1-d.y0)}" fill="none" stroke="${d.col}" stroke-width="${f2(d.U*o.pen*.85)}" rx="${f2(d.U*.1)}"/>`}
     const defs={map:new Map(),s:''};let body='';
-    for(const it of pg.items){body+=`<g transform="translate(${f2(it.x)} ${f2(it.y)}) rotate(${f2(it.rot*57.2958)}) skewX(${f2(-Math.atan(it.sk)*57.2958)}) scale(${f2(it.s)})" opacity="${f2(it.al)}">${svgG(it.g,it.col,o.pen*(it.pw||1),defs)}</g>`}
+    for(const it of pg.items){body+=`<g transform="translate(${f2(it.x)} ${f2(it.y)}) rotate(${f2(it.rot*57.2958)}) skewX(${f2(-Math.atan(it.sk)*57.2958)}) scale(${f2(it.s)})" opacity="${f2(it.al)}">${svgG(it.g,it.col,o.pen*(it.pw||1)*(it.th||1),defs)}</g>`}
     s+=(defs.s?`<defs>${defs.s}</defs>`:'')+body;
     files.push(s+'</svg>')});
   if(files.length===1)return save(fname('svg'),new Blob([files[0]],{type:'image/svg+xml'}));
@@ -963,9 +984,9 @@ segInit('#lMode','draw',v=>{mode=v;$('#mDraw').classList.toggle('hide',v!=='draw
 function lp(){return S.profiles.find(p=>p.id===$('#lProf').value)}
 async function ensureProfile(){let p=lp();if(!p){p={id:uid(),name:'Mi letra',glyphs:{},temp:$('#lTemp').checked};S.profiles.push(p);refreshProfiles();setPid(p.id);await dbSaveProfile(p,[])}return p}
 function renderLetra(){const p=lp();$('#lRen').disabled=$('#lDel').disabled=!p;
-  const n=p?Object.keys(p.glyphs).length:0;$('#lStat').textContent=p?`${n} de ${CHARS.length} caracteres. Los que falten se completan con una tipografía manuscrita.${p.temp?' Esta letra no se guarda.':''}`:'Aún no tienes letra propia: dibuja o sube una plantilla y se crea sola.';
+  const n=p?Object.keys(p.glyphs).length:0,nv=p?Object.values(p.glyphs).reduce((t,v)=>t+v.length,0):0;$('#lStat').textContent=p?`${n} de ${CHARS.length} caracteres, ${nv} versiones en total. Los que falten se completan con una tipografía manuscrita.${p.temp?' Esta letra no se guarda.':''}`:'Aún no tienes letra propia: dibuja o sube una plantilla y se crea sola.';
   $('#lTemp').checked=!!(p&&p.temp);
-  $('#lChips').innerHTML=CHARS.map((c,i)=>`<button class="${p&&p.glyphs[c]?'ok':''} ${i===dcI&&mode==='draw'?'cur':''}" data-i="${i}" aria-label="Carácter ${esc(c)}">${esc(c)}</button>`).join('');
+  $('#lChips').innerHTML=CHARS.map((c,i)=>{const nv=p&&p.glyphs[c]?p.glyphs[c].length:0;return`<button class="${nv?'ok':''} ${i===dcI&&mode==='draw'?'cur':''}" data-i="${i}" aria-label="Carácter ${esc(c)}, ${nv} versiones">${esc(c)}${nv>1?`<sup>${nv}</sup>`:''}</button>`}).join('');
   $('#dcCh').textContent=CHARS[dcI];renderVars();dcDraw()}
 $('#lChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;dcI=+b.dataset.i;dcStrokes=[];if(mode!=='draw')$('#lMode [data-v=draw]').click();renderLetra()});
 function nameAsk(def,cb){$('#lNameRow').classList.remove('hide');$('#lName').value=def;$('#lName').focus();$('#lNameOk').onclick=()=>{const v=$('#lName').value.trim();if(!v)return;$('#lNameRow').classList.add('hide');cb(v)};$('#lNameNo').onclick=()=>$('#lNameRow').classList.add('hide')}
@@ -1008,11 +1029,12 @@ const dcEnd=()=>{if(dcCur){dcStrokes.push(dcCur.map(v=>+v.toFixed(3)));dcCur=nul
 dc.addEventListener('pointerup',dcEnd);dc.addEventListener('pointercancel',dcEnd);
 $('#dcUndo').onclick=()=>{dcStrokes.pop();dcDraw()};$('#dcClr').onclick=()=>{dcStrokes=[];dcDraw()};
 $('#dcPrev').onclick=()=>{dcI=(dcI-1+CHARS.length)%CHARS.length;dcStrokes=[];renderLetra()};
-$('#dcSave').onclick=async()=>{if(!dcStrokes.length){dcI=(dcI+1)%CHARS.length;renderLetra();return}
+async function dcStore(next){if(!dcStrokes.length){if(next){dcI=(dcI+1)%CHARS.length;renderLetra()}else toast('Dibuja la letra primero.');return}
   const p=await ensureProfile();let mn=1e9,mxx=-1e9;for(const s of dcStrokes)for(let i=0;i<s.length;i+=2){mn=Math.min(mn,s[i]);mxx=Math.max(mxx,s[i])}
   const sh=.03-mn;const g={k:'s',s:dcStrokes.map(s=>s.map((v,i)=>i%2?v:+(v+sh).toFixed(3))),a:+(mxx-mn+.08).toFixed(3)};
-  const c=CHARS[dcI];(p.glyphs[c]=p.glyphs[c]||[]).push(g);dcStrokes=[];dcI=(dcI+1)%CHARS.length;refreshProfiles();renderDocD();await dbSaveProfile(p,[c])};
-function renderVars(){const p=lp(),c=CHARS[dcI],v=p&&p.glyphs[c]||[],el=$('#dcVars');el.innerHTML=v.map((g,i)=>`<div><canvas width="128" height="128" data-vi="${i}"></canvas><button data-rm="${i}" aria-label="Quitar variante">×</button></div>`).join('');
+  const c=CHARS[dcI];(p.glyphs[c]=p.glyphs[c]||[]).push(g);dcStrokes=[];if(next)dcI=(dcI+1)%CHARS.length;else toast(`Versión ${p.glyphs[c].length} de «${c}» guardada. Dibuja otra si quieres.`);refreshProfiles();renderDocD();await dbSaveProfile(p,[c])}
+$('#dcSave').onclick=()=>dcStore(true);$('#dcSave2').onclick=()=>dcStore(false);
+function renderVars(){const p=lp(),c=CHARS[dcI],v=p&&p.glyphs[c]||[],el=$('#dcVars');$('#dcVn').textContent=v.length?`«${c}» tiene ${v.length} ${v.length===1?'versión':'versiones'}. Guarda más para que no se repita igual.`:'Puedes guardar varias versiones de cada letra: al escribir se elige una distinta cada vez.';el.innerHTML=v.map((g,i)=>`<div><canvas width="128" height="128" data-vi="${i}"></canvas><button data-rm="${i}" aria-label="Quitar variante">×</button></div>`).join('');
   el.querySelectorAll('canvas').forEach(cv=>{const g=v[+cv.dataset.vi],x=cv.getContext('2d'),k=128/1.7;x.setTransform(k,0,0,k,.15*k,1.15*k);const draw=()=>{x.save();x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,128,128);x.restore();drawG(x,g,'#111',.07,mulberry(1),0)};if(g.k==='b'&&!g._i)prepProfile(p).then(draw);else draw()})}
 $('#dcVars').addEventListener('click',async e=>{const b=e.target.closest('[data-rm]');if(!b)return;const p=lp(),c=CHARS[dcI];p.glyphs[c].splice(+b.dataset.rm,1);if(!p.glyphs[c].length)delete p.glyphs[c];refreshProfiles();renderDocD();await dbSaveProfile(p,[c])});
 
@@ -1046,13 +1068,17 @@ function drawTplPrev(){const c=$('#tplPrev'),k=2;c.width=210*k;c.height=297*k;dr
 $('#tplPdf').onclick=e=>withBusy(e.target,async()=>{await loadScript(LIB.pdf);const c=document.createElement('canvas'),k=200/25.4;c.width=210*k;c.height=297*k;drawTemplate(c.getContext('2d'),k);const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'});d.addImage(c.toDataURL('image/png'),'PNG',0,0,210,297);await save('plantilla-autoscrito.pdf',d.output('blob'))});
 $('#tplPng').onclick=e=>withBusy(e.target,async()=>{const c=document.createElement('canvas'),k=200/25.4;c.width=210*k;c.height=297*k;drawTemplate(c.getContext('2d'),k);await save('plantilla-autoscrito.png',await canvasBlob(c))});
 const T={};const tst=makeStage($('#tplStage'),{});
-$('#tplFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=await fileImg(f);Object.assign(T,imgToData(img,2400));T.B=bgEstimate(T.data,T.W,T.H);T.D=darkness(T.data,T.B,T.W,T.H);
+let tplQueue=[];
+$('#tplFile').addEventListener('change',async e=>{tplQueue=[...e.target.files];e.target.value='';tplNext()});
+async function tplNext(){while(tplQueue.length){const f=tplQueue.shift();const ok=await tplLoad(f);if(!ok){$('#tplInfo').textContent=`No encontré las 4 marcas en ${f.name}: colócalas a mano y pulsa Extraer letras.${tplQueue.length?` Quedan ${tplQueue.length} plantillas.`:''}`;return}await tplExtract();}}
+async function tplLoad(f){const img=await fileImg(f);Object.assign(T,imgToData(img,2400));T.B=bgEstimate(T.data,T.W,T.H);T.D=darkness(T.data,T.B,T.W,T.H);
   const bin=new Uint8Array(T.W*T.H);for(let i=0;i<bin.length;i++)bin[i]=T.D[i]>.45;const{comps}=components(bin,T.W,T.H);const mn=Math.min(T.W,T.H);
   const cand=comps.filter(c=>{const w=c.x1-c.x0+1,h=c.y1-c.y0+1;return w>mn*.015&&h>mn*.015&&w<mn*.12&&w/h>.6&&w/h<1.6&&c.a/(w*h)>.72});
   const corners=[[0,0],[T.W,0],[0,T.H],[T.W,T.H]];const pts=corners.map(([cx,cy])=>{let b=null,bd=1e18;for(const c of cand){const x=(c.x0+c.x1)/2,y=(c.y0+c.y1)/2;if(Math.abs(x-cx)>T.W*.5||Math.abs(y-cy)>T.H*.5)continue;const d=(x-cx)**2+(y-cy)**2;if(d<bd){bd=d;b=[x,y]}}return b});
   const okAll=pts.every(Boolean);tst.pts=okAll?[pts[0],pts[1],pts[3],pts[2]]:[[T.W*.08,T.H*.06],[T.W*.92,T.H*.06],[T.W*.92,T.H*.94],[T.W*.08,T.H*.94]];
-  $('#tplWork').classList.remove('hide');tst.set(T.c,T.W,T.H);$('#tplInfo').textContent=okAll?'Marcas detectadas.':'No encontré las 4 marcas: colócalas a mano.'});
-$('#tplGo').onclick=e=>withBusy(e.target,async()=>{const p=await ensureProfile();const q=tst.pts;const c=TM.ms/2;
+  $('#tplWork').classList.remove('hide');tst.set(T.c,T.W,T.H);$('#tplInfo').textContent=okAll?'Marcas detectadas.':'No encontré las 4 marcas: colócalas a mano.';return okAll}
+$('#tplGo').onclick=e=>withBusy(e.target,async()=>{await tplExtract();tplNext()});
+async function tplExtract(){const p=await ensureProfile();const q=tst.pts;const c=TM.ms/2;
   const h=homog([[TM.mk[0][0]+c,TM.mk[0][1]+c],[TM.mk[1][0]+c,TM.mk[1][1]+c],[TM.mk[3][0]+c,TM.mk[3][1]+c],[TM.mk[2][0]+c,TM.mk[2][1]+c]],q);
   const ppm=12,ins=1.1,cw=Math.round((TM.cw-ins*2)*ppm),chh=Math.round((TM.ch-TM.lab-ins)*ppm),d=T.data.data,W=T.W;let got=[];
   for(let i=0;i<CHARS.length;i++){const cx=TM.gx+(i%TM.cols)*TM.cw+ins,cy=TM.gy+((i/TM.cols)|0)*TM.ch+TM.lab;const A=new Float32Array(cw*chh),bin=new Uint8Array(cw*chh);
@@ -1061,7 +1087,7 @@ $('#tplGo').onclick=e=>withBusy(e.target,async()=>{const p=await ensureProfile()
     const{comps}=components(bin,cw,chh);const keep=comps.filter(c=>c.a>=10);if(!keep.length)continue;const bx={x0:1e9,y0:1e9,x1:-1,y1:-1};for(const c of keep){bx.x0=Math.min(bx.x0,c.x0);bx.y0=Math.min(bx.y0,c.y0);bx.x1=Math.max(bx.x1,c.x1);bx.y1=Math.max(bx.y1,c.y1)}
     bx.x0=Math.max(0,bx.x0-2);bx.y0=Math.max(0,bx.y0-2);bx.x1=Math.min(cw-1,bx.x1+2);bx.y1=Math.min(chh-1,bx.y1+2);
     const g=alphaToGlyph(A,cw,chh,bx,TM.U*ppm,(TM.base-TM.lab)*ppm);(p.glyphs[CHARS[i]]=p.glyphs[CHARS[i]]||[]).push(g);got.push(CHARS[i]);if(i%8===7)await tick()}
-  await prepProfile(p);refreshProfiles();renderDoc();$('#tplInfo').textContent=`${got.length} caracteres extraídos.`;toast(`${got.length} caracteres añadidos a ${p.name}`);await dbSaveProfile(p,got)});
+  await prepProfile(p);refreshProfiles();renderDoc();$('#tplInfo').textContent=`${got.length} caracteres extraídos.`;toast(`${got.length} caracteres añadidos a ${p.name}`);await dbSaveProfile(p,got)}
 
 /* --- escanear apuntes --- */
 const SC={};let scPop=null;
@@ -1171,7 +1197,7 @@ $('#scSave').onclick=e=>withBusy(e.target,async()=>{if(SC.chars){const all=SC.ch
   await prepProfile(p);refreshProfiles();renderDoc();toast(`${L.length} letras guardadas en ${p.name}`);await dbSaveProfile(p,[...got])});
 
 /* ================= FOTO FINAL ================= */
-const P={seed:5,view:'res',tok:0};
+const P={seed:S.opts.fSeed||5,view:'res',tok:0};
 const PH={list:[],cur:null};
 const fst=makeStage($('#fStage'),{onQuad:()=>{storeCur();procGeom()},onBrush:()=>{storeCur();procMask()}});
 segInit('#fTool','quad',v=>{fst.tool=v;$('#fBrushRow').classList.toggle('hide',v==='quad');fst.draw()});$('#fBrushRow').classList.add('hide');
@@ -1211,7 +1237,7 @@ async function selectPhoto(it){PH.cur=it;renderThumbs();const my=++P.tok;$('#fIn
   fst.set(P.c,P.W,P.H);['#fJpg','#fPng','#fPdf'].forEach(s=>$(s).disabled=false);procGeom();
   $('#fPick').textContent=`Foto ${PH.list.indexOf(it)+1} de ${PH.list.length}`}
 $('#fHQ').addEventListener('change',()=>{if(PH.cur)selectPhoto(PH.cur)});
-$('#fGen').onclick=async()=>{if(!PH.list.length){toast('Añade al menos una foto final.');return}P.seed=(Math.random()*1e6)|0;
+$('#fGen').onclick=async()=>{if(!PH.list.length){toast('Añade al menos una foto final.');return}P.seed=(Math.random()*1e6)|0;S.opts.fSeed=P.seed;syncSettings();
   let it=PH.cur||PH.list[0];if($('#fRandom').checked&&PH.list.length>1)it=PH.list[(Math.random()*PH.list.length)|0];
   setView('res');if(it!==PH.cur)await selectPhoto(it);else await photoText();
   $('#fPick').textContent=`Resultado generado con la foto ${PH.list.indexOf(it)+1} de ${PH.list.length}.`;$('#fDone').classList.remove('hide');$('#fStage').scrollIntoView({block:'nearest',behavior:'smooth'})};
@@ -1317,7 +1343,7 @@ function photoGeo(){const Wr=P.Wr,Hr=P.Hr,NS=P.NS,skip=+$('#fSkip').value,size=+
 const hex=c=>'#'+c.map(v=>clamp(Math.round(v*255),0,255).toString(16).padStart(2,'0')).join('');
 async function photoText(){if(!P.erased)return;const my=P.tok,prof=curProf('#fProf');await prepProfile(prof);if(my!==P.tok||!P.erased)return;const geo=photoGeo();
   const autoInk=$('#fAutoInk').checked&&P.ink;const inkCol=autoInk?hex(P.ink.map(v=>Math.min(v,.85))):$('#fInk').value;$('#fSw').style.background=P.ink?hex(P.ink):'transparent';
-  const o={imp:+$('#fImp').value,ink:inkCol,acc:$('#fAcc').value,ulTitle:$('#dUl').checked,ls:.03,slant:0,seed:P.seed,pen:+$('#fPen').value};
+  const o={imp:+$('#fImp').value,vs:+$('#fVs').value,vr:+$('#fVr').value,vw:+$('#fVw').value,ink:inkCol,acc:$('#fAcc').value,ulTitle:$('#dUl').checked,ls:.03,slant:0,seed:P.seed,pen:+$('#fPen').value};
   const res=layout($('#fText').value,prof,geo,o);$('#fOver').textContent=res.over?`No caben ${res.over} caracteres: baja el tamaño o el interlineado.`:'';
   const Wr=P.Wr,Hr=P.Hr,{ca,sa,Cx,Cy}=P.rot,T0=document.createElement('canvas');T0.width=Wr;T0.height=Hr;const tx=T0.getContext('2d');tx.setTransform(ca,sa,-sa,ca,Cx-ca*Cx+sa*Cy,Cy-sa*Cx-ca*Cy);drawPage(tx,res.pages[0],o,o.pen);
   const T=document.createElement('canvas');T.width=Wr;T.height=Hr;const t2=T.getContext('2d',{willReadFrequently:true});const bl=+$('#fBlur').value*(P.W/1800);if(bl>0)t2.filter=`blur(${bl}px)`;t2.drawImage(T0,0,0);
@@ -1335,9 +1361,9 @@ function showPhoto(){if(!P.src)return;const src=P.view==='orig'?P.c:P.view==='er
   if($('#fMaskV').checked&&P.mask){if(!P.mc)P.mc=document.createElement('canvas');P.mc.width=P.W;P.mc.height=P.H;const x=P.mc.getContext('2d'),id=x.createImageData(P.W,P.H);for(let i=0;i<P.mask.length;i++)if(P.mask[i]){id.data[i*4]=255;id.data[i*4+1]=30;id.data[i*4+2]=60;id.data[i*4+3]=140}x.putImageData(id,0,0);fst.over=P.mc}else fst.over=null;
   fst.src=src;fst.draw()}
 const photoTextQ=debounce(photoText,200),procMaskD=debounce(procMask,250);
-['#fSize','#fPen','#fStart','#fSkip','#fML','#fMR','#fSp','#fBlur','#fInt','#fImp','#fInk','#fAcc','#fAutoInk','#fFit'].forEach(s=>$(s).addEventListener('input',photoTextQ));
+['#fSize','#fPen','#fStart','#fSkip','#fML','#fMR','#fSp','#fBlur','#fInt','#fImp','#fVs','#fVr','#fVw','#fInk','#fAcc','#fAutoInk','#fFit'].forEach(s=>$(s).addEventListener('input',photoTextQ));
 ['#fT','#fHalo','#fLines','#fKeep'].forEach(s=>$(s).addEventListener('input',procMaskD));
-$('#fSeed').onclick=()=>{P.seed=(Math.random()*1e6)|0;photoText()};
+$('#fSeed').onclick=()=>{P.seed=(Math.random()*1e6)|0;S.opts.fSeed=P.seed;syncSettings();photoText()};
 const pname=e=>'hoja-autoscrito.'+e;
 $('#fJpg').onclick=e=>withBusy(e.target,async()=>{if(!P.rc){toast('Genera primero el resultado.');return}await save(pname('jpg'),await canvasBlob(P.rc,'image/jpeg',.93))});
 $('#fJpg2').onclick=e=>$('#fJpg').click();
@@ -1366,6 +1392,15 @@ window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
 new ResizeObserver(debounce(()=>{if($('section[data-view=doc]').classList.contains('on'))renderDoc()},300)).observe($('#dPages'));
 
 /* ================= arranque ================= */
+/* --- todos los ajustes se guardan --- */
+const UI_IDS=['fT','fHalo','fLines','fKeep','fFit','fSize','fPen','fStart','fSkip','fML','fMR','fSp','fBlur','fInt','fImp','fVs','fVr','fVw','fAutoInk','fInk','fAcc','fRandom','fHQ','fMaskV','fBs','scT','scTxt','gDown','gUp','gF','gOff','dHQ','dUl',...dIds];
+const SEGS=['fView','lMode','fTool'];
+function applyUI(ui){if(!ui)return;for(const id of UI_IDS){if(!(id in ui))continue;const el=$('#'+id);if(!el)continue;if(el.type==='checkbox')el.checked=!!ui[id];else el.value=ui[id]}
+  if(ui.fBs)fst.bs=+ui.fBs;for(const sg of SEGS){const v=ui['seg_'+sg];if(!v)continue;const b=$(`#${sg} button[data-v="${v}"]`);if(b&&b.getAttribute('aria-pressed')!=='true')b.click()}}
+S.opts.ui=S.opts.ui||{};applyUI(S.opts.ui);
+const uiSave=e=>{const el=e.target;if(!el.id||!UI_IDS.includes(el.id))return;S.opts.ui[el.id]=el.type==='checkbox'?el.checked:el.value;syncSettings()};
+document.addEventListener('input',uiSave,true);document.addEventListener('change',uiSave,true);
+for(const sg of SEGS)$('#'+sg).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.opts.ui['seg_'+sg]=b.dataset.v;syncSettings()});
 refreshProfiles();go(location.hash.slice(1)||'doc');renderSaved();
 function startDoc(){const cur=S.docs.find(d=>d.id===S.opts.curDoc)||[...S.docs].sort((a,b)=>(b.up||0)-(a.up||0))[0];if(cur){openDoc(cur);return}
   if(S.opts.text&&S.opts.text!==SAMPLE){newDoc(S.opts.text);delete S.opts.text;saveOpts();return}
