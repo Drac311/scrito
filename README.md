@@ -1,6 +1,6 @@
-# Autoscrito
+# Scrito
 
-Réplica de [Autoscrito](https://autoscrito.com): convierte texto o PDF en páginas escritas a mano con tu propia letra. Es una sola página web (`index.html`), sin servidor ni instalación.
+Convierte texto o PDF en páginas escritas a mano con tu propia letra. Es una sola página web (`index.html`), sin servidor ni instalación.
 
 ## Qué hace
 

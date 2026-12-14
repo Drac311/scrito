@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Autoscrito</title>
+<title>Scrito</title>
 <meta name="claude:search" content="Herramienta que convierte texto o PDF en páginas escritas a mano con tu propia letra, digitalizada dibujando, con una plantilla impresa o escaneando apuntes. Admite títulos centrados y colores con etiquetas como (Title: ...) o (Color_Black: ...) y guarda los documentos solos. Su modo foto final borra lo escrito en fotos de hojas, aunque estén torcidas, y reescribe un texto nuevo sobre los renglones eligiendo una foto al azar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -65,7 +65,7 @@ input[type=color]{width:44px;height:40px;border:1px solid var(--line);border-rad
 </style>
 
 <claude-header class="top">
-  <div class="brand">autoscrito<i></i></div>
+  <div class="brand">scrito<i></i></div>
   <nav id="tabs" role="tablist">
     <button data-t="doc" role="tab">Documento</button>
     <button data-t="foto" role="tab">Foto final</button>
@@ -423,9 +423,9 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
   <p class="lead">Guía de formatos, actividades y sintaxis</p>
   <p class="sub">Todo lo que puedes escribir en el texto para dar formato. Cópiala entera para tenerla a mano o para pegarla en un asistente de IA y que te escriba los apuntes ya con formato.</p>
   <div class="gbar"><button class="btn pri" id="gCopy">Copiar texto</button><button class="btn" id="gTry">Probar el ejemplo en Documento</button></div>
-  <pre class="gtxt" id="gTxt">GUÍA DE FORMATO DE AUTOSCRITO
+  <pre class="gtxt" id="gTxt">GUÍA DE FORMATO DE SCRITO
 
-Autoscrito convierte texto en páginas escritas a mano. El formato se indica con etiquetas entre paréntesis: (Nombre: contenido). Todo lo que no lleve etiqueta se escribe normal, en tinta azul. Un paréntesis corriente, como (este), se escribe tal cual. Las etiquetas se pueden meter unas dentro de otras.
+Scrito convierte texto en páginas escritas a mano. El formato se indica con etiquetas entre paréntesis: (Nombre: contenido). Todo lo que no lleve etiqueta se escribe normal, en tinta azul. Un paréntesis corriente, como (este), se escribe tal cual. Las etiquetas se pueden meter unas dentro de otras.
 
 1. FORMATOS DE TEXTO
 
@@ -908,7 +908,7 @@ $('#dFile').addEventListener('change',async e=>{const f=e.target.files[0];e.targ
   $('#dText').value=t.trim();$('#dText').dispatchEvent(new Event('input'));toast('Texto importado: '+t.length.toLocaleString('es')+' caracteres')}catch(err){toast('No se pudo leer el archivo: '+(err.message||err))}});
 
 function exportPx(){return $('#dHQ').checked?300/25.4:150/25.4}
-const fname=ext=>(($('#dName').value.trim()||'autoscrito').replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'autoscrito')+'.'+ext;
+const fname=ext=>(($('#dName').value.trim()||'scrito').replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'scrito')+'.'+ext;
 async function withBusy(btn,f){btn.disabled=true;const t=btn.textContent;btn.textContent='Generando…';await tick();try{await f()}catch(e){toast('Error: '+(e.message||e))}finally{btn.disabled=false;btn.textContent=t}}
 const pageJpg=async i=>{const c=document.createElement('canvas');renderPageCanvas(c,D.pages[i],D.o,D.geo,exportPx());return canvasBlob(c,'image/jpeg',.92)};
 $('#xJpg').onclick=e=>withBusy(e.target,async()=>{if(D.pages.length===1)return save(fname('jpg'),await pageJpg(0));
@@ -948,7 +948,7 @@ $('#xSvg').onclick=e=>withBusy(e.target,async()=>{const o=D.o,files=[];
   if(files.length===1)return save(fname('svg'),new Blob([files[0]],{type:'image/svg+xml'}));
   await loadScript(LIB.zip);const z=new JSZip();files.forEach((f,i)=>z.file(`pagina-${i+1}.svg`,f));await save(fname('zip'),await z.generateAsync({type:'blob'}))});
 $('#xGc').onclick=e=>withBusy(e.target,async()=>{const dn=$('#gDown').value,up=$('#gUp').value,F=+$('#gF').value||3000,[ox,oy]=$('#gOff').value.split(',').map(Number);let skip=0;
-  const L=['; Autoscrito G-code','G21','G90',up];const X=v=>(v+(ox||0)).toFixed(2),Y=v=>(297-v+(oy||0)).toFixed(2);
+  const L=['; Scrito G-code','G21','G90',up];const X=v=>(v+(ox||0)).toFixed(2),Y=v=>(297-v+(oy||0)).toFixed(2);
   D.pages.forEach((pg,i)=>{if(i)L.push(up,'M0 ; cambia la hoja y continúa');
     const polys=[];for(const d of pg.decos){if(d.t==='ul')polys.push([[d.x0,d.y],[d.x1,d.y]]);if(d.t==='box')polys.push([[d.x0,d.y0],[d.x1,d.y0],[d.x1,d.y1],[d.x0,d.y1],[d.x0,d.y0]]);if(DECO[d.t])polys.push(...DECO[d.t](d,mulberry(d.sd)))}
     for(const it of pg.items){if(!glyphPolys(it.g,tf(it),polys,D.o.pen))skip++}
@@ -968,10 +968,10 @@ $('#gList').addEventListener('click',async e=>{const b=e.target.closest('button'
   if(b.dataset.dup){const s0=find(b.dataset.dup);if(!s0)return;const d={...JSON.parse(JSON.stringify(s0)),id:uid(),name:(s0.name||'Sin título')+' (copia)',auto:false,up:Date.now()};S.docs.push(d);await dbSaveDoc(d);renderSaved();toast('Copia creada')}
   if(b.dataset.del){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmar';b.style.background='var(--red)';b.style.color='#fff';return}const id=b.dataset.del;S.docs=S.docs.filter(x=>x.id!==id);await dbDeleteDoc(id);
     if(D.cur&&D.cur.id===id){const nx=[...S.docs].sort((a,b2)=>(b2.up||0)-(a.up||0))[0];if(nx)openDoc(nx);else newDoc('')}renderSaved();toast('Documento eliminado')}});
-$('#bkExp').onclick=e=>withBusy(e.target,async()=>{await commitDoc();const data={app:'autoscrito',version:2,date:new Date().toISOString(),profiles:S.profiles.filter(p=>!p.builtin).map(p=>({id:p.id,name:p.name,glyphs:p.glyphs,up:p.up})),docs:S.docs};
-  const d=new Date(),pad=n=>String(n).padStart(2,'0');await save(`autoscrito-copia-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`,new Blob([JSON.stringify(data)],{type:'application/json'}))});
+$('#bkExp').onclick=e=>withBusy(e.target,async()=>{await commitDoc();const data={app:'scrito',version:2,date:new Date().toISOString(),profiles:S.profiles.filter(p=>!p.builtin).map(p=>({id:p.id,name:p.name,glyphs:p.glyphs,up:p.up})),docs:S.docs};
+  const d=new Date(),pad=n=>String(n).padStart(2,'0');await save(`scrito-copia-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`,new Blob([JSON.stringify(data)],{type:'application/json'}))});
 $('#bkImp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let data;try{data=JSON.parse(await f.text())}catch(err){toast('Ese archivo no es una copia válida.');return}
-  if(!data||data.app!=='autoscrito'||!Array.isArray(data.docs)||!Array.isArray(data.profiles)){toast('Ese archivo no es una copia de Autoscrito.');return}
+  if(!data||(data.app!=='scrito'&&data.app!=='scrito')||!Array.isArray(data.docs)||!Array.isArray(data.profiles)){toast('Ese archivo no es una copia de Scrito.');return}
   const okG=g=>g&&((g.k==='s'&&Array.isArray(g.s))||(g.k==='b'&&typeof g.d==='string'&&g.d.startsWith('data:image/png;base64,')));let np=0,nd=0;
   for(const p of data.profiles){if(!p||typeof p.id!=='string'||!p.glyphs)continue;const glyphs={};for(const c in p.glyphs){const v=(Array.isArray(p.glyphs[c])?p.glyphs[c]:[]).filter(okG);if(v.length&&[...c].length===1)glyphs[c]=v}
     const ex=S.profiles.find(x=>x.id===p.id);if(ex&&ex.builtin)continue;if(ex){if((p.up||0)<(ex.up||0))continue;ex.name=String(p.name||ex.name);ex.glyphs=glyphs;await prepProfile(ex);await dbSaveProfile(ex,Object.keys(glyphs))}else{const np2={id:p.id,name:String(p.name||'Letra importada'),glyphs,up:p.up};S.profiles.push(np2);await prepProfile(np2);await dbSaveProfile(np2,Object.keys(glyphs))}np++}
@@ -1060,13 +1060,13 @@ function makeStage(cv,o){const st={src:null,W:1,H:1,pts:null,tool:'quad',over:nu
 const TM={mk:[[10,10],[192,10],[10,279],[192,279]],ms:8,gx:20,gy:30,cw:21.25,ch:20.5,cols:8,rows:12,lab:4,U:9,base:13};
 function drawTemplate(x,k){x.setTransform(1,0,0,1,0,0);x.fillStyle='#fff';x.fillRect(0,0,210*k,297*k);x.setTransform(k,0,0,k,0,0);
   x.fillStyle='#000';for(const[a,b]of TM.mk)x.fillRect(a,b,TM.ms,TM.ms);
-  x.fillStyle='#555';x.font='3.6px Figtree, sans-serif';x.fillText('Autoscrito · Plantilla de letra',22,16);x.font='2.6px Figtree, sans-serif';x.fillStyle='#888';x.fillText('Escribe cada carácter en su casilla con bolígrafo oscuro, apoyado en la línea de base. No tapes las marcas negras.',22,21);
+  x.fillStyle='#555';x.font='3.6px Figtree, sans-serif';x.fillText('Scrito · Plantilla de letra',22,16);x.font='2.6px Figtree, sans-serif';x.fillStyle='#888';x.fillText('Escribe cada carácter en su casilla con bolígrafo oscuro, apoyado en la línea de base. No tapes las marcas negras.',22,21);
   CHARS.forEach((c,i)=>{const cx=TM.gx+(i%TM.cols)*TM.cw,cy=TM.gy+((i/TM.cols)|0)*TM.ch;x.strokeStyle='#b9d4f2';x.lineWidth=.2;x.strokeRect(cx,cy,TM.cw,TM.ch);
     x.fillStyle='#9cc0ea';x.font='3.2px Figtree, sans-serif';x.fillText(c,cx+1,cy+3.3);const by=cy+TM.base;x.strokeStyle='#a9c9ee';x.lineWidth=.25;x.beginPath();x.moveTo(cx+1,by);x.lineTo(cx+TM.cw-1,by);x.stroke();
     x.setLineDash([.8,.8]);x.lineWidth=.15;x.beginPath();x.moveTo(cx+1,by-TM.U*.45);x.lineTo(cx+TM.cw-1,by-TM.U*.45);x.stroke();x.setLineDash([])});}
 function drawTplPrev(){const c=$('#tplPrev'),k=2;c.width=210*k;c.height=297*k;drawTemplate(c.getContext('2d'),k)}
-$('#tplPdf').onclick=e=>withBusy(e.target,async()=>{await loadScript(LIB.pdf);const c=document.createElement('canvas'),k=200/25.4;c.width=210*k;c.height=297*k;drawTemplate(c.getContext('2d'),k);const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'});d.addImage(c.toDataURL('image/png'),'PNG',0,0,210,297);await save('plantilla-autoscrito.pdf',d.output('blob'))});
-$('#tplPng').onclick=e=>withBusy(e.target,async()=>{const c=document.createElement('canvas'),k=200/25.4;c.width=210*k;c.height=297*k;drawTemplate(c.getContext('2d'),k);await save('plantilla-autoscrito.png',await canvasBlob(c))});
+$('#tplPdf').onclick=e=>withBusy(e.target,async()=>{await loadScript(LIB.pdf);const c=document.createElement('canvas'),k=200/25.4;c.width=210*k;c.height=297*k;drawTemplate(c.getContext('2d'),k);const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'});d.addImage(c.toDataURL('image/png'),'PNG',0,0,210,297);await save('plantilla-scrito.pdf',d.output('blob'))});
+$('#tplPng').onclick=e=>withBusy(e.target,async()=>{const c=document.createElement('canvas'),k=200/25.4;c.width=210*k;c.height=297*k;drawTemplate(c.getContext('2d'),k);await save('plantilla-scrito.png',await canvasBlob(c))});
 const T={};const tst=makeStage($('#tplStage'),{});
 let tplQueue=[];
 $('#tplFile').addEventListener('change',async e=>{tplQueue=[...e.target.files];e.target.value='';tplNext()});
@@ -1364,7 +1364,7 @@ const photoTextQ=debounce(photoText,200),procMaskD=debounce(procMask,250);
 ['#fSize','#fPen','#fStart','#fSkip','#fML','#fMR','#fSp','#fBlur','#fInt','#fImp','#fVs','#fVr','#fVw','#fInk','#fAcc','#fAutoInk','#fFit'].forEach(s=>$(s).addEventListener('input',photoTextQ));
 ['#fT','#fHalo','#fLines','#fKeep'].forEach(s=>$(s).addEventListener('input',procMaskD));
 $('#fSeed').onclick=()=>{P.seed=(Math.random()*1e6)|0;S.opts.fSeed=P.seed;syncSettings();photoText()};
-const pname=e=>'hoja-autoscrito.'+e;
+const pname=e=>'hoja-scrito.'+e;
 $('#fJpg').onclick=e=>withBusy(e.target,async()=>{if(!P.rc){toast('Genera primero el resultado.');return}await save(pname('jpg'),await canvasBlob(P.rc,'image/jpeg',.93))});
 $('#fJpg2').onclick=e=>$('#fJpg').click();
 $('#fPng').onclick=e=>withBusy(e.target,async()=>save(pname('png'),await canvasBlob(P.rc)));
