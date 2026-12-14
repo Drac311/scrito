@@ -250,28 +250,28 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
         <label class="f"><b>Sensibilidad</b><input type="range" id="fT" min=".05" max=".5" step=".01" value=".2"></label>
         <label class="f"><b>Margen alrededor del trazo</b><input type="range" id="fHalo" min="0" max="5" step="1" value="2"></label>
         <label class="chk"><input type="checkbox" id="fLines" checked> Conservar renglones y cuadrícula</label>
-        <label class="chk"><input type="checkbox" id="fKeep"> No borrar nada (solo escribir encima)</label>
+        <label class="chk"><input type="checkbox" id="fKeep" checked> No borrar nada (solo escribir encima)</label>
       </div>
       <div class="card">
         <h3>Escritura</h3>
         <label class="chk"><input type="checkbox" id="fFit" checked> Colocar donde estaba el texto original</label>
         <div class="two">
-          <label class="f"><b>Tamaño</b><input type="range" id="fSize" min=".35" max="1" step=".01" value=".62"></label>
-          <label class="f"><b>Grosor</b><input type="range" id="fPen" min=".03" max=".16" step=".005" value=".075"></label>
+          <label class="f"><b>Tamaño</b><input type="range" id="fSize" min=".35" max="1" step=".01" value=".82"></label>
+          <label class="f"><b>Grosor</b><input type="range" id="fPen" min=".03" max=".16" step=".005" value=".045"></label>
           <label class="f"><b>Primer renglón</b><input type="range" id="fStart" min="-6" max="30" step="1" value="0"></label>
-          <label class="f"><b>Usar renglones</b><select id="fSkip"><option value="1">Todos</option><option value="2">Uno sí, uno no</option></select></label>
-          <label class="f"><b>Margen izq.</b><input type="range" id="fML" min="0" max="45" step="1" value="8"></label>
-          <label class="f"><b>Margen der.</b><input type="range" id="fMR" min="0" max="45" step="1" value="6"></label>
+          <label class="f"><b>Usar renglones</b><select id="fSkip"><option value="1">Todos</option><option value="2" selected>Uno sí, uno no</option></select></label>
+          <label class="f"><b>Margen izq.</b><input type="range" id="fML" min="0" max="45" step="1" value="29"></label>
+          <label class="f"><b>Margen der.</b><input type="range" id="fMR" min="0" max="45" step="1" value="36"></label>
           <label class="f"><b>Interlineado (sin renglones)</b><input type="range" id="fSp" min="1.5" max="8" step=".1" value="3.4"></label>
-          <label class="f"><b>Desenfoque</b><input type="range" id="fBlur" min="0" max="2" step=".1" value=".5"></label>
+          <label class="f"><b>Desenfoque</b><input type="range" id="fBlur" min="0" max="2" step=".1" value="1.1"></label>
           <label class="f"><b>Intensidad</b><input type="range" id="fInt" min=".4" max="1" step=".02" value=".92"></label>
           <label class="f"><b>Imperfección</b><input type="range" id="fImp" min="0" max="1" step=".05" value=".45"></label>
         </div>
         <p class="note" style="margin:6px 0 0"><b style="color:var(--ink)">Variación de las letras</b></p>
         <div class="three">
-          <label class="f"><b>Tamaño <span class="vv"></span></b><input type="range" id="fVs" min="0" max="1" step=".05" value=".6"></label>
-          <label class="f"><b>Giro <span class="vv"></span></b><input type="range" id="fVr" min="0" max="1" step=".05" value=".6"></label>
-          <label class="f"><b>Grosor <span class="vv"></span></b><input type="range" id="fVw" min="0" max="1" step=".05" value=".35"></label>
+          <label class="f"><b>Tamaño <span class="vv"></span></b><input type="range" id="fVs" min="0" max="1" step=".05" value=".7"></label>
+          <label class="f"><b>Giro <span class="vv"></span></b><input type="range" id="fVr" min="0" max="1" step=".05" value=".65"></label>
+          <label class="f"><b>Grosor <span class="vv"></span></b><input type="range" id="fVw" min="0" max="1" step=".05" value="0"></label>
           <label class="f"><b>Espaciado <span class="vv"></span></b><input type="range" id="fVg" min="0" max="1" step=".05" value=".5"></label>
           <label class="f"><b>Tinta irregular <span class="vv"></span></b><input type="range" id="fVi" min="0" max="1" step=".05" value=".35"></label>
         </div>
