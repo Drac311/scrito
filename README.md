@@ -31,6 +31,8 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 
 **Foto**: sube una o varias fotos de la hoja ya escrita. Escribe el texto nuevo (o importa un PDF, DOCX o TXT) y se escribe sobre los renglones.
 - Si el texto no cabe en una hoja, sigue en otra foto distinta del banco, sin repetir. Flechas para pasar de hoja; JPG y PNG se descargan hoja a hoja y el PDF lleva todas.
+- **Letras unidas**: en algunas palabras las letras se enlazan con un trazo, como si no se levantara el boli. Se regula en Más ajustes, Variación de las letras.
+- Los ajustes principales (tamaño, grosor, renglones) están a la vista; el resto está en **Más ajustes**.
 - **Igualar las letras que salieron demasiado grandes** (activado por defecto): si una letra quedó mucho más grande que las de su tipo (minúsculas, con palo, con cola, mayúsculas o números), se reduce un poco al escribir.
 - Detecta la hoja y su inclinación (también la que queda dentro del recorte) y endereza los renglones.
 - Borra la escritura conservando el papel, la luz y los renglones o la cuadrícula.
@@ -65,14 +67,14 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 
 `(Syntax: [SN Sujeto: [Det: El] [N: perro]] [SV Predicado: [NV: come] [CD: huesos]].)` escribe la oración y debajo dibuja cajitas a mano (un poco torcidas) con cada función; las pequeñas arriba y las grandes debajo. `(Syntax_Brackets: ...)` usa corchetes en lugar de cajas. Se escribe directamente en el texto; el botón **Sintaxis** añade una plantilla para empezar.
 
-La pestaña **Guía** tiene un resumen compacto de todas las etiquetas (texto, actividades, mates y sintaxis), con un botón para copiarla (por ejemplo, para pegarla en un asistente de IA y que escriba apuntes ya con formato).
+La pestaña **Guía** tiene un resumen compacto de todas las etiquetas (texto, actividades, mates y sintaxis), con un botón para copiarla (por ejemplo, para pegarla en un asistente de IA y que escriba apuntes ya con formato). Incluye unas reglas para que el texto parezca escrito por una persona: sin patrones ni relleno, sin negrita ni guion doble salvo que haga falta y sin listas salvo que la actividad lo pida.
 
 ### Letra natural
 
 - Cada letra sale con su propio tamaño, giro y grosor (y cada palabra con su propia inclinación y presión), para que no parezca una tipografía.
 - **Espaciado** irregular entre letras y palabras (algunas casi se tocan, otras quedan más separadas).
 - **Tinta irregular**: en algunas letras el final del trazo se aclara como si se levantara el boli, y otras salen entrecortadas como si se acabara la tinta.
-- Todo se regula en "Variación de las letras" (Tamaño, Giro, Grosor, Espaciado, Tinta irregular), en Foto. A 0 cada efecto se desactiva.
+- Todo se regula en "Variación de las letras" (Tamaño, Giro, Grosor, Espaciado, Tinta irregular, Letras unidas), en Foto. A 0 cada efecto se desactiva.
 - Varias versiones de cada letra: "Guardar otra versión" al dibujar, varias plantillas rellenas subidas a la vez, o la misma letra varias veces al escanear apuntes. Al escribir se alterna entre versiones sin repetir la misma dos veces seguidas. Cada letra muestra cuántas versiones tiene.
 
 ### Ajustes guardados
