@@ -101,7 +101,8 @@ En **Foto** hay una tarjeta «Resolver una tarea con tu IA»: subes el PDF o las
 - Funciona con Ollama (`/api/chat`), con llama.cpp (`llama-server`) o con cualquier servidor compatible con OpenAI (`/v1/chat/completions`), por ejemplo a través de [easytyga](https://easytyga.com): URL pública, API Key y modelo. La clave se envía como `Authorization: Bearer` y `X-API-Key`, y solo se guarda en ese navegador.
 - Para fotos o PDF escaneados hace falta un modelo que vea imágenes (qwen2.5vl, gemma3, llava…). Del PDF se envía también el texto.
 - Con Ollama, arráncalo con `OLLAMA_ORIGINS=*` para que acepte peticiones del navegador. Con llama.cpp, arranca `llama-server` con `--mmproj` para que vea imágenes.
-- En Windows, `herramientas/Abrir IA para Scrito.bat` lo hace todo: eliges Ollama o llama.cpp, eliges el modelo de los que tienes, arranca el servidor y easytyga y abre Scrito.
+- En Windows, `herramientas/Abrir IA para Scrito.bat` lo hace todo: busca solo tus modelos (los de Ollama y los .gguf de LM Studio, Hugging Face, llama.cpp, Descargas, Escritorio, Documentos…), los muestra en una sola lista y, según el que elijas, arranca Ollama o llama-server (con su mmproj para ver imágenes; si falta llama.cpp, ofrece instalarlo con winget). Después arranca easytyga y abre Scrito.
+- En la app, el tipo de servidor y el modelo se detectan solos al pulsar «Probar conexión».
 - Las apps de claude.ai no pueden conectarse a servidores de fuera, así que esto funciona en la versión web de GitHub Pages: https://drac311.github.io/scrito/ . Tus letras y textos se pasan de una versión a otra con la copia de seguridad (Guardados); las fotos se vuelven a subir.
 
 ### Renglones
