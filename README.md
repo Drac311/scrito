@@ -98,11 +98,11 @@ Librerías cargadas bajo demanda desde cdnjs: jsPDF (PDF), pdf.js (importar PDF)
 
 En **Foto** hay una tarjeta «Resolver una tarea con tu IA»: subes el PDF o las fotos de la tarea, tu IA local la resuelve con el formato de la guía, el texto queda en «Nuevo texto» (y en Mis textos) y se genera la foto con tu letra.
 
-- Funciona con Ollama (`/api/chat`), con llama.cpp (`llama-server`) o con cualquier servidor compatible con OpenAI (`/v1/chat/completions`), por ejemplo a través de [easytyga](https://easytyga.com): URL pública, API Key y modelo. La clave se envía como `Authorization: Bearer` y `X-API-Key`, y solo se guarda en ese navegador.
+- Funciona con Ollama (`/api/chat`), con llama.cpp (`llama-server`) o con cualquier servidor compatible con OpenAI (`/v1/chat/completions`), publicado en internet con [ngrok](https://ngrok.com). El tipo de servidor y el modelo se detectan solos al pulsar «Probar conexión».
+- En Windows, `herramientas/Abrir IA para Scrito.bat` lo hace todo: busca tus modelos (los de Ollama y los .gguf de LM Studio, Hugging Face, llama.cpp, Descargas, Escritorio, Documentos…), los muestra en una sola lista (los .gguf partidos en varios archivos salen como uno, sin repetidos ni modelos de imagen, y marca los que ven imágenes) y, según el que elijas, arranca Ollama o llama-server (con su mmproj para ver imágenes). Después abre ngrok y abre Scrito ya conectado, con la URL y la clave puestas.
+- La primera vez pide el authtoken de ngrok y, si faltan ngrok o llama.cpp, ofrece instalarlos con winget.
+- Para que solo tu Scrito pueda usar tu IA, el .bat crea una clave propia y ngrok rechaza las peticiones que no la llevan (política de tráfico de ngrok). La clave se guarda en `scrito-ia.cfg`, junto al .bat, y en ese navegador.
 - Para fotos o PDF escaneados hace falta un modelo que vea imágenes (qwen2.5vl, gemma3, llava…). Del PDF se envía también el texto.
-- Con Ollama, arráncalo con `OLLAMA_ORIGINS=*` para que acepte peticiones del navegador. Con llama.cpp, arranca `llama-server` con `--mmproj` para que vea imágenes.
-- En Windows, `herramientas/Abrir IA para Scrito.bat` lo hace todo: busca solo tus modelos (los de Ollama y los .gguf de LM Studio, Hugging Face, llama.cpp, Descargas, Escritorio, Documentos…), los muestra en una sola lista y, según el que elijas, arranca Ollama o llama-server (con su mmproj para ver imágenes; si falta llama.cpp, ofrece instalarlo con winget). Después arranca easytyga y abre Scrito.
-- En la app, el tipo de servidor y el modelo se detectan solos al pulsar «Probar conexión».
 - Las apps de claude.ai no pueden conectarse a servidores de fuera, así que esto funciona en la versión web de GitHub Pages: https://drac311.github.io/scrito/ . Tus letras y textos se pasan de una versión a otra con la copia de seguridad (Guardados); las fotos se vuelven a subir.
 
 ### Renglones
