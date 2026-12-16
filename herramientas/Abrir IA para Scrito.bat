@@ -32,17 +32,39 @@ if not defined NG (
   pause
   exit /b 1
 )
+rem --- authtoken de ngrok: se le pregunta a ngrok donde tiene su configuracion ---
 set "NGCFG="
-for %%c in ("%LOCALAPPDATA%\ngrok\ngrok.yml" "%USERPROFILE%\AppData\Local\ngrok\ngrok.yml" "%USERPROFILE%\.ngrok2\ngrok.yml") do if exist "%%~c" findstr /i "authtoken" "%%~c" >nul 2>&1 && set "NGCFG=1"
+if defined NGROK_OK set "NGCFG=1"
+if defined NGROK_AUTHTOKEN set "NGCFG=1"
+if not defined NGCFG (
+  "!NG!" config check > "%TEMP%\scrito-ngchk.txt" 2>&1
+  for /f "usebackq tokens=*" %%l in ("%TEMP%\scrito-ngchk.txt") do (
+    set "line=%%l"
+    if not "!line:file at =!"=="!line!" (
+      set "ngyml=!line:*file at =!"
+      if exist "!ngyml!" findstr /i "authtoken" "!ngyml!" >nul 2>&1
+      if exist "!ngyml!" if not errorlevel 1 set "NGCFG=1"
+    )
+  )
+)
+if not defined NGCFG for %%c in ("%LOCALAPPDATA%\ngrok\ngrok.yml" "%APPDATA%\ngrok\ngrok.yml" "%USERPROFILE%\.config\ngrok\ngrok.yml" "%USERPROFILE%\.ngrok2\ngrok.yml") do (
+  if exist "%%~c" findstr /i "authtoken" "%%~c" >nul 2>&1
+  if exist "%%~c" if not errorlevel 1 set "NGCFG=1"
+)
+if not defined NGCFG for /d %%k in ("%LOCALAPPDATA%\Packages\*ngrok*") do (
+  if exist "%%~k\LocalCache\Local\ngrok\ngrok.yml" findstr /i "authtoken" "%%~k\LocalCache\Local\ngrok\ngrok.yml" >nul 2>&1
+  if exist "%%~k\LocalCache\Local\ngrok\ngrok.yml" if not errorlevel 1 set "NGCFG=1"
+)
 if not defined NGCFG (
   echo.
-  echo  Falta tu authtoken de ngrok ^(solo se pide una vez^).
-  echo  Entra en https://dashboard.ngrok.com/get-started/your-authtoken , copialo y pegalo aqui.
+  echo  No encuentro tu authtoken de ngrok.
+  echo  Si no lo has puesto nunca, copialo de https://dashboard.ngrok.com/get-started/your-authtoken
+  echo  y pegalo aqui. Si ya lo tienes puesto, pulsa Intro sin escribir nada.
   set "TOK="
   set /p "TOK=  Authtoken: "
-  if not defined TOK exit /b 1
-  "!NG!" config add-authtoken !TOK!
+  if defined TOK "!NG!" config add-authtoken !TOK!
 )
+set "NGROK_OK=1"
 
 rem --- clave propia para que solo tu Scrito pueda usar tu IA ---
 if not defined SCRITO_KEY for /f "delims=" %%k in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N')"') do set "SCRITO_KEY=sk_%%k"
@@ -310,6 +332,7 @@ exit /b 0
 > "%CFG%" echo LLAMA_EXE=!LLAMA_EXE!
 >> "%CFG%" echo EXTRA_DIR=!EXTRA_DIR!
 >> "%CFG%" echo SCRITO_KEY=!SCRITO_KEY!
+>> "%CFG%" echo NGROK_OK=!NGROK_OK!
 exit /b 0
 
 :buscarNgrok
