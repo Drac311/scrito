@@ -102,23 +102,12 @@ En **Foto** hay una tarjeta «Resolver una tarea con tu IA»: subes el PDF o las
 - Funciona con Ollama (`/api/chat`), con llama.cpp (`llama-server`) o con cualquier servidor compatible con OpenAI (`/v1/chat/completions`), publicado en internet con [ngrok](https://ngrok.com). El tipo de servidor y el modelo se detectan solos al pulsar «Probar conexión».
 - En Windows, `herramientas/Abrir IA para Scrito.bat` lo hace todo: busca tus modelos (los de Ollama y los .gguf de LM Studio, Hugging Face, llama.cpp, Descargas, Escritorio, Documentos…), los muestra en una sola lista (los .gguf partidos en varios archivos salen como uno, sin repetidos ni modelos de imagen, y marca los que ven imágenes) y, según el que elijas, arranca Ollama o llama-server (con su mmproj para ver imágenes: lo busca en la carpeta del modelo y en las de encima y, si no está, lo descarga solo de Hugging Face). Después abre ngrok y abre Scrito ya conectado, con la URL y la clave puestas.
 - La primera vez pide el authtoken de ngrok y, si faltan ngrok o llama.cpp, ofrece instalarlos con winget.
+- La puerta también puede buscar en internet, leer páginas y arrancar servidores MCP (`/scrito/search`, `/scrito/fetch`, `/scrito/mcp`) para otras apps que se conecten con la misma URL y clave. Los servidores MCP se configuran en `%APPDATA%\Scrito\mcp.json` y solo se pueden cambiar desde el propio PC.
 - **Cola de turnos**: entre ngrok y tu IA hay una pequeña «puerta» (`herramientas/puerta.js`, la arranca el .bat con Node.js). Si varias personas piden tareas a la vez, van de una en una; mientras esperan, Scrito les dice cuántas personas tienen delante. Si alguien cierra la página, deja su sitio. Como mucho esperan 25 y cada tarea puede durar hasta 15 minutos.
 - **Protección de la clave**: la clave tiene 32 caracteres aleatorios, imposible de adivinar probando. Además, una IP que falla la clave 5 veces en 15 minutos queda bloqueada 30 minutos, cada fallo tarda casi un segundo en responder, la comparación no da pistas por el tiempo y, si hay muchos fallos desde muchas IP a la vez, durante media hora solo entran las IP que ya usaron la clave bien. ngrok también limita los intentos fallidos por IP antes de que lleguen a tu PC.
 - Para que solo tu Scrito pueda usar tu IA, el .bat crea una clave propia y ngrok rechaza las peticiones que no la llevan (política de tráfico de ngrok). La clave y la dirección de ngrok se guardan en `%APPDATA%\Scrito\scrito-ia.cfg` y son siempre las mismas (ngrok da a cada cuenta gratuita una dirección fija), así que en Scrito solo se ponen una vez.
 - Para fotos o PDF escaneados hace falta un modelo que vea imágenes (qwen2.5vl, gemma3, llava…). Del PDF se envía también el texto.
 - Las apps de claude.ai no pueden conectarse a servidores de fuera, así que esto funciona en la versión web de GitHub Pages: https://drac311.github.io/scrito/ . Tus letras y textos se pasan de una versión a otra con la copia de seguridad (Guardados); las fotos se vuelven a subir.
-
-### Scrito Chat
-
-Un chat con tu IA, al estilo del de llama.cpp, en https://drac311.github.io/scrito/chat/ . Usa la misma URL y clave que Scrito (las coge solas) y se puede instalar como app en el móvil y en el PC («Instalar la app» o «Añadir a pantalla de inicio»).
-
-- Conversaciones guardadas en el dispositivo, con renombrar, borrar, editar un mensaje, volver a generar, copiar, exportar e importar.
-- Markdown, tablas, código con colores y fórmulas (LaTeX). Muestra el razonamiento de los modelos que piensan.
-- Adjuntar fotos (si el modelo ve imágenes), PDF y archivos de texto.
-- Herramientas: buscar en internet (DuckDuckGo, y Bing si falla), leer páginas, calculadora y fecha. Las búsquedas las hace tu PC, a través de la «puerta».
-- **MCP**: la puerta arranca tus servidores MCP (locales con `command`/`args` o remotos con `url`) y el chat los ofrece al modelo como herramientas. Se configuran en Ajustes; por seguridad, añadirlos o cambiarlos solo se puede desde el propio PC (se guardan en `%APPDATA%\Scrito\mcp.json`).
-- Respeta la cola de turnos: si hay gente delante, lo dice.
-- Para las herramientas, llama.cpp necesita `--jinja` (el .bat ya lo pone). En Ollama, el modelo tiene que admitir herramientas.
 
 ### Colores y jerarquía
 
