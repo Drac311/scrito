@@ -1465,7 +1465,7 @@ try{const q=new URLSearchParams(location.search),u=q.get('ai'),k=q.get('k');if(u
 const aiBase=()=>$('#aiUrl').value.trim().replace(/\/+$/,'').replace(/\/(api\/chat|api\/generate|v1\/chat\/completions|v1)$/,'');
 const aiHeaders=()=>{const k=$('#aiKey').value.trim(),h={'Content-Type':'application/json'};if(k)h.Authorization='Bearer '+k;if(/ngrok/i.test($('#aiUrl').value))h['ngrok-skip-browser-warning']='1';return h};
 const inClaude=()=>/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)||location.origin==='null';
-function aiErr(e,res){if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la clave.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';return'La IA respondió con un error '+res.status+'.'}
+function aiErr(e,res){if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la clave.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';if(res.status===429)return'Demasiados intentos con una clave incorrecta: la IA no acepta más durante un rato. Revisa la clave y espera media hora.';if(res.status===503)return'La cola de la IA está llena. Prueba en unos minutos.';return'La IA respondió con un error '+res.status+'.'}
   if(e&&e.name==='AbortError')return'Parado.';
   if(inClaude())return'Desde la app de claude.ai no se puede conectar con tu IA. Abre Scrito en drac311.github.io/scrito (tus letras y textos se pasan con la copia de seguridad, en Guardados).';
   return'No se pudo conectar con tu IA. Comprueba la URL y la clave, que la ventana de ngrok siga abierta y, si usas Ollama, que esté arrancado con OLLAMA_ORIGINS=* (o que llama-server esté en marcha).'}
@@ -1500,14 +1500,15 @@ async function aiCall(sys,user,imgs,onText){const d=await aiDetect();if(!$('#aiM
   const res=await fetch(url,{method:'POST',headers:aiHeaders(),body:JSON.stringify(body),signal:AI.ctl.signal});if(!res.ok){let t='';try{t=await res.text()}catch(e){}const err=new Error(aiErr(null,res));err.shown=1;if(imgs.length&&/image|imagen|mmproj|vision|multimodal|multi-modal/i.test(t))err.noimg=1;throw err}
   const rd=res.body.getReader(),dec=new TextDecoder();let buf='',out='';
   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){let ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!ln)continue;if(ln.startsWith('data:'))ln=ln.slice(5).trim();if(ln==='[DONE]')continue;
-      try{const j=JSON.parse(ln),d=type==='ollama'?(j.message&&j.message.content)||j.response||'':(j.choices&&j.choices[0]&&(j.choices[0].delta&&j.choices[0].delta.content||j.choices[0].message&&j.choices[0].message.content))||'';if(j.error){const err=new Error('La IA respondió: '+(j.error.message||j.error));err.shown=1;throw err}if(d){out+=d;onText(out)}}catch(e){if(e.shown)throw e}}}
+      try{const j=JSON.parse(ln);if(j.scrito_queue!=null){if(AI.onQueue)AI.onQueue(j.scrito_queue);continue}const d=type==='ollama'?(j.message&&j.message.content)||j.response||'':(j.choices&&j.choices[0]&&(j.choices[0].delta&&j.choices[0].delta.content||j.choices[0].message&&j.choices[0].message.content))||'';if(j.error){const m=String(j.error.message||j.error);const err=new Error('La IA respondió: '+m);err.shown=1;if(imgs.length&&/image|imagen|mmproj|vision|multimodal|multi-modal/i.test(m))err.noimg=1;throw err}if(d){out+=d;onText(out)}}catch(e){if(e.shown)throw e}}}
   return out}
 $('#aiFile').addEventListener('change',e=>{AI.files=[...e.target.files];e.target.value='';$('#aiFiles').textContent=AI.files.length?AI.files.map(f=>f.name).join(', '):'';$('#aiGo').disabled=!AI.files.length});
 $('#aiStop').onclick=()=>{AI.ctl&&AI.ctl.abort()};
 $('#aiGo').onclick=async e=>{const btn=e.target;aiCfgSave();if(!aiBase()){$('#aiCfg').open=true;$('#aiInfo').textContent='Rellena la URL y la clave de tu IA.';return}
   btn.disabled=true;$('#aiStop').classList.remove('hide');const out=$('#aiOut');out.classList.remove('hide');out.textContent='';
   try{$('#aiInfo').textContent='Leyendo la tarea…';const{text,imgs}=await aiPrep();
-    $('#aiInfo').textContent=`Tu IA está resolviendo la tarea (${imgs.length} ${imgs.length===1?'imagen':'imágenes'})…`;
+    const busyTxt=`Tu IA está resolviendo la tarea (${imgs.length} ${imgs.length===1?'imagen':'imágenes'})…`;$('#aiInfo').textContent=busyTxt;
+    AI.onQueue=pos=>{$('#aiInfo').textContent=pos>0?`En la cola: ${pos===1?'eres el siguiente':`hay ${pos-1} ${pos===2?'persona':'personas'} delante de ti`}. Espera tu turno…`:busyTxt};
     const user=`TAREA${text?`\n\nTexto extraído del PDF:\n${text.slice(0,12000)}`:''}\n\nResuélvela con el formato de Scrito.`;
     let raw,note='';try{raw=await aiCall(aiPrompt(),user,imgs,t=>{out.textContent=t;out.scrollTop=out.scrollHeight})}
     catch(err){if(!err.noimg)throw err;
@@ -1518,7 +1519,7 @@ $('#aiGo').onclick=async e=>{const btn=e.target;aiCfgSave();if(!aiBase()){$('#ai
     out.textContent=res;await commitDoc();newDoc(res);$('#aiInfo').textContent='Resuelto'+note+'. El texto está abajo, en «Nuevo texto», y ya se guarda en Mis textos.';
     if(PH.list.length){$('#fGen').click();$('#fStageW').scrollIntoView({behavior:'smooth',block:'start'})}else toast('Sube una foto de tu hoja para escribirlo con tu letra.')}
   catch(err){$('#aiInfo').textContent=err.shown?err.message:aiErr(err)}
-  finally{btn.disabled=!AI.files.length;$('#aiStop').classList.add('hide');AI.ctl=null}};
+  finally{btn.disabled=!AI.files.length;$('#aiStop').classList.add('hide');AI.ctl=null;AI.onQueue=null}};
 
 /* ================= GUÍA ================= */
 $('#gCopy').onclick=()=>copyText($('#gTxt').textContent);
