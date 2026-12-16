@@ -328,12 +328,12 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
     </div>
 
     <div id="mScan" class="hide" style="margin-top:14px">
-      <p class="note">Sube una foto de tus apuntes. Marca los márgenes del cuaderno y pulsa Reconocer toda la hoja: la app propone qué letra es cada una. Revisa las naranjas tocándolas y guarda. También puedes tocar una letra suelta (o arrastrar un recuadro) y elegirla tú. Con dos dedos haces zoom.</p>
+      <p class="note">Sube una foto de tus apuntes. Marca los márgenes del cuaderno y pulsa Reconocer toda la hoja (o Leer con mi IA, que lee cada renglón con tu modelo y acierta mucho más): la app propone qué letra es cada una. Revisa las naranjas tocándolas y guarda. También puedes tocar una letra suelta (o arrastrar un recuadro) y elegirla tú. Con dos dedos haces zoom.</p>
       <div class="row"><label class="btn pri" style="display:inline-flex;align-items:center">Subir foto de apuntes<input type="file" id="scFile" accept="image/*" hidden></label><label class="f" style="flex:1 1 180px;margin:0"><b>Sensibilidad</b><input type="range" id="scT" min=".1" max=".5" step=".01" value=".24"></label></div>
       <div id="scWork" class="hide" style="margin-top:12px">
         <div class="row" style="margin-bottom:8px"><div class="seg" id="scTool"><button data-v="sel" aria-pressed="true">Seleccionar</button><button data-v="pan">Mover</button><button data-v="mg">Márgenes</button></div><button class="btn sm" id="scZin" aria-label="Acercar">+</button><button class="btn sm" id="scZout" aria-label="Alejar">−</button><button class="btn sm" id="scFit">Ver entera</button></div>
         <canvas id="scView" class="scview"></canvas>
-        <div class="row" style="margin-top:8px"><button class="btn pri" id="scAuto">Reconocer toda la hoja</button><button class="btn" id="scSaveAll" disabled>Guardar las seguras</button><button class="btn sm hide" id="scMgClear">Quitar márgenes</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn pri" id="scAuto">Reconocer toda la hoja</button><button class="btn" id="scAi">Leer con mi IA</button><button class="btn sm hide" id="scAiStop">Parar</button><button class="btn" id="scSaveAll" disabled>Guardar las seguras</button><button class="btn sm hide" id="scMgClear">Quitar márgenes</button></div>
         <div id="scPanel" class="scpanel hide">
           <div class="scprev"><canvas id="scPrev" width="240" height="240"></canvas><small>Arrastra las líneas: la azul es donde apoya la letra y la discontinua, la altura de una minúscula.</small></div>
           <div class="scform">
@@ -343,6 +343,11 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           </div>
         </div>
         <p class="note" id="scInfo"></p>
+        <details id="scAiBox" class="hide" style="margin-top:6px"><summary>Lo que ha leído tu IA</summary>
+          <p class="note">Un renglón por línea. Si ha leído algo mal, corrígelo aquí y pulsa Volver a repartir.</p>
+          <textarea id="scAiTxt" rows="6" style="width:100%" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+          <div class="row" style="margin-top:6px"><button class="btn sm" id="scAiRe">Volver a repartir</button></div>
+        </details>
         <div class="row"><button class="btn sm" id="scUndo" disabled>Deshacer la última</button></div>
       </div>
     </div>
@@ -1120,6 +1125,67 @@ $('#scAuto').onclick=e=>withBusy(e.target,async()=>{if(!SC.comps){toast('Sube pr
 $('#scSaveAll').onclick=e=>withBusy(e.target,async()=>{const L=(SC.comps||[]).filter(c=>c.guess&&c.guess.ok&&!c.done);if(!L.length)return;const p=await ensureProfile(),tg=scTarget(p),got=new Set();let k=0;
   for(const c of L){const sel=scCrop({x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1},c);if(!sel)continue;scStore(p,sel,c.guess.ch,tg);got.add(c.guess.ch);c.guess=null;if(++k%15===0)await tick()}
   await prepProfile(p);refreshProfiles();onGlyphs();scDraw();scInfo();$('#scSaveAll').disabled=true;$('#scSaveAll').textContent='Guardar las seguras';toast(`${k} letras guardadas en ${p.name}`);await dbSaveProfile(p,[...got])});
+/* ================= LEER LOS APUNTES CON TU IA =================
+   Tu modelo transcribe cada renglón y la app reparte ese texto entre las letras detectadas
+   (programación dinámica: anchura esperada de cada letra, huecos entre palabras y el reconocedor). */
+const SCAI={txt:null};
+function scAiLines(){return(SC.lines||[]).map(L=>L.cs.filter(c=>scInMg(c))).filter(cs=>cs.length)}
+const scMed=a=>{const b=a.slice().sort((x,y)=>x-y);return b[b.length>>1]||1};
+/* franjas apiladas con su número a la izquierda (6 renglones por imagen) */
+function scAiStrip(group,first){const G=56,parts=group.map(cs=>{const u=scMed(cs.map(c=>c.y1-c.y0+1));let x0=1e9,y0=1e9,x1=-1,y1=-1;for(const c of cs){x0=Math.min(x0,c.x0);y0=Math.min(y0,c.y0);x1=Math.max(x1,c.x1);y1=Math.max(y1,c.y1)}
+    x0=Math.max(0,x0-u*.5|0);x1=Math.min(SC.W-1,x1+u*.5|0);y0=Math.max(0,y0-u*.35|0);y1=Math.min(SC.H-1,y1+u*.35|0);const w=x1-x0+1,h=y1-y0+1,k=Math.min(1.6,96/h,1500/w);return{x0,y0,w,h,k,dw:Math.round(w*k),dh:Math.round(h*k)}});
+  const W=G+Math.max(...parts.map(q=>q.dw))+12,H=parts.reduce((s,q)=>s+q.dh+18,0)+6,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  let y=6;parts.forEach((q,i)=>{x.drawImage(SC.c,q.x0,q.y0,q.w,q.h,G,y,q.dw,q.dh);x.fillStyle='#d6336c';x.font='700 26px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(String(first+i+1),G/2-4,y+q.dh/2);
+    x.strokeStyle='#ccc';x.lineWidth=1;x.beginPath();x.moveTo(0,y+q.dh+9);x.lineTo(W,y+q.dh+9);x.stroke();y+=q.dh+18});
+  return c.toDataURL('image/jpeg',.9).split(',')[1]}
+/* anchura típica de cada letra (en «letras normales») */
+function scRelW(ch){if(/[iíïlj|!.,:;'´`ı1]/.test(ch))return .32;if(/[frtI()\[\]\-]/.test(ch))return .6;if(/[mMwW]/.test(ch))return 1.45;if(/[A-ZÁÉÓÚÑ]/.test(ch))return 1.05;if(/[0-9]/.test(ch))return .85;return 1}
+function scCls(ch){let b=ch.normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!b||b.length!==1)return -1;let i=OCRL.indexOf(b);if(i<0&&/[a-z]/.test(b))i=OCRL.indexOf(b.toUpperCase());return i}
+/* reparte un renglón de texto entre sus componentes */
+function scAlign(text,cs,P){const chars=[];let sp=true;for(const ch of [...text.replace(/\s+/g,' ').trim()]){if(ch===' '){sp=true;continue}chars.push({ch,ws:sp,rel:scRelW(ch),cls:scCls(ch),pun:/[.,:;'´`"·\-]/.test(ch)});sp=false}
+  const n=chars.length,m=cs.length;if(!n||!m)return null;const u=scMed(cs.map(c=>c.y1-c.y0+1)),wd=cs.map(c=>c.x1-c.x0+1);
+  const s=wd.reduce((a,b)=>a+b,0)/Math.max(.5,chars.reduce((a,c)=>a+c.rel,0)),tiny=cs.map(c=>c.y1-c.y0+1<u*.45&&c.x1-c.x0+1<u*.6);
+  const wc=(w,e)=>Math.abs(Math.log(Math.max(1,w)/Math.max(1,e*s)))*1.2;
+  const gap=(i,j)=>{if(j===0||i===0)return 0;const g=(cs[j].x0-cs[j-1].x1)/u;return chars[i].ws?Math.max(0,.35-g)*3:Math.max(0,g-.8)*1.5};
+  const ocr=(i,j)=>{const c=chars[i].cls;if(c<0||!P[j])return 0;return -Math.log(Math.max(P[j][c],.01))*.35};
+  const N1=n+1,D=new Float64Array(N1*(m+1)).fill(1e9),B=new Int32Array(N1*(m+1)).fill(-1),at=(i,j)=>i*(m+1)+j;D[0]=0;
+  const put=(i,j,v,op)=>{const k=at(i,j);if(v<D[k]){D[k]=v;B[k]=op}};
+  for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){const d=D[at(i,j)];if(d>=1e9)continue;
+    if(j<m)put(i,j+1,d+(tiny[j]?.3:1.6),1);                                   /* trazo que no es una letra */
+    if(i<n)put(i+1,j,d+(chars[i].pun?.25:chars[i].ch==='?'?.6:1.8),2);         /* letra que no se ve */
+    if(i<n&&j<m)put(i+1,j+1,d+wc(wd[j],chars[i].rel)+gap(i,j)+ocr(i,j),3);      /* una letra, un trazo */
+    if(i<n&&j+1<m){const w=cs[j+1].x1-cs[j].x0+1,g=(cs[j+1].x0-cs[j].x1)/u;put(i+1,j+2,d+.9+wc(w,chars[i].rel)+gap(i,j)+Math.max(0,g-.25)*4,4)} /* letra partida */
+    let e=chars[i]?chars[i].rel:0;for(let k=2;k<=12&&i+k<=n&&j<m;k++){if(chars[i+k-1].ws)break;e+=chars[i+k-1].rel;put(i+k,j+1,d+.5+.25*(k-1)+wc(wd[j],e)+gap(i,j),100+k)}} /* letras unidas */
+  const ops=[];let i=n,j=m;while(i>0||j>0){const op=B[at(i,j)];if(op<0)return null;ops.push({op,i,j});if(op===1)j--;else if(op===2)i--;else if(op===3){i--;j--}else if(op===4){i--;j-=2}else{i-=op-100;j--}}
+  ops.reverse();const cost=D[at(n,m)]/n,res=[];
+  for(const q of ops)if(q.op===3){const ci=q.i-1,cj=q.j-1,ch=chars[ci];if(ch.ch==='?')continue;const wr=Math.abs(Math.log(wd[cj]/(ch.rel*s))),pc=ch.cls>=0&&P[cj]?P[cj][ch.cls]:-1;
+    res.push({c:cs[cj],ch:ch.ch,ok:cost<1.1&&wr<.6&&(pc<0||pc>=.04),p:pc})}
+  return{res,cost}}
+function scAiApply(){if(!SCAI.txt)return{n:0,ok:0};const L=scAiLines();let n=0,ok=0;for(const c of SC.comps||[])if(c.guess&&c.guess.ai)c.guess=null;
+  L.forEach((cs,li)=>{const t=SCAI.txt[li]||'';if(!t.trim())return;const P=cs.map(c=>{if(c.P!==undefined)return c.P;const sel=scCrop({x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1},c),x=sel&&ocrLoad()&&ocrPrep(sel.A,sel.cw,sel.ch);return c.P=x?ocrRun(x):null});
+    const r=scAlign(t,cs,P);if(!r)return;for(const q of r.res){if(q.c.done)continue;q.c.guess={ch:q.ch,ok:q.ok,p:q.p,ai:1};n++;if(q.ok)ok++}});
+  scDraw();$('#scSaveAll').disabled=!ok;$('#scSaveAll').textContent=`Guardar las seguras (${ok})`;return{n,ok}}
+function scAiReport(r,extra){$('#scInfo').textContent=r.n?`Tu IA ha leído la hoja: ${r.n} letras colocadas, ${r.ok} seguras (azul) y ${r.n-r.ok} dudosas (naranja). Toca cualquiera para corregirla.${extra||''}`:'No se ha podido repartir el texto entre las letras. Revisa lo que ha leído tu IA, los márgenes o la sensibilidad.'}
+$('#scAiStop').onclick=()=>{AI.ctl&&AI.ctl.abort()};
+$('#scAi').onclick=async e=>{const btn=e.target;if(!SC.comps){toast('Sube primero la foto.');return}aiCfgSave();
+  if(!aiBase()){toast('Conecta primero tu IA: en Foto → Resolver una tarea con tu IA → Ajustes de la IA.',5000);return}
+  const L=scAiLines();if(!L.length){$('#scInfo').textContent='No se ha encontrado ningún renglón escrito. Revisa los márgenes o la sensibilidad.';return}
+  btn.disabled=true;$('#scAuto').disabled=true;$('#scAiStop').classList.remove('hide');const out=[],G=6;
+  const sys='Transcribes apuntes escritos a mano en español. Copias exactamente lo que está escrito, letra por letra, sin corregir nada.';
+  try{for(let a=0;a<L.length;a+=G){const grp=L.slice(a,a+G),img=scAiStrip(grp,a),busy=`Tu IA está leyendo los renglones ${a+1}–${a+grp.length} de ${L.length}…`;$('#scInfo').textContent=busy;
+      AI.onQueue=pos=>{$('#scInfo').textContent=pos>0?`En la cola de tu IA: ${pos===1?'eres el siguiente':`hay ${pos-1} delante`}…`:busy};
+      const user=`La imagen tiene ${grp.length} franjas; cada una es un renglón de unos apuntes escritos a mano. El número rojo de la izquierda solo numera la franja: no lo copies.
+Copia lo escrito en cada franja letra por letra: respeta mayúsculas, tildes, ñ, números y signos. No corrijas faltas, no completes palabras cortadas y no añadas nada. Si una letra no se entiende, pon ? en su lugar. Si una franja no tiene texto, déjala vacía.
+Responde solo con una línea por franja, con este formato:
+${grp.map((_,k)=>`${a+k+1}|texto`).join('\n')}`;
+      let raw;try{raw=await aiCall(sys,user,[img],()=>{},.1)}catch(err){if(err.noimg){const e2=new Error('Tu modelo se ha abierto sin la parte que le deja ver imágenes (el archivo mmproj). Cierra la IA y vuelve a abrir «Abrir IA para Scrito.bat», o elige un modelo que vea imágenes.');e2.shown=1;throw e2}throw err}
+      raw=raw.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/```[a-z]*/gi,'');const got={};for(const ln of raw.split('\n')){const mm=ln.match(/^\s*\**\s*(\d{1,3})\s*\**\s*[|:.)\-–]\s?(.*)$/);if(mm)got[+mm[1]]=mm[2].replace(/^\s*"|"\s*$/g,'').trim()}
+      for(let k=0;k<grp.length;k++)out[a+k]=got[a+k+1]||'';
+      SCAI.txt=out.slice();scAiApply()}
+    $('#scAiTxt').value=SCAI.txt.join('\n');$('#scAiBox').classList.remove('hide');scAiReport(scAiApply())}
+  catch(err){if(out.length){SCAI.txt=out.slice();$('#scAiTxt').value=SCAI.txt.join('\n');$('#scAiBox').classList.remove('hide');scAiReport(scAiApply(),' (Se paró antes de acabar.)')}else $('#scInfo').textContent=err.shown?err.message:aiErr(err)}
+  finally{btn.disabled=false;$('#scAuto').disabled=false;$('#scAiStop').classList.add('hide');AI.ctl=null;AI.onQueue=null}};
+$('#scAiRe').onclick=()=>{SCAI.txt=$('#scAiTxt').value.split('\n');scAiReport(scAiApply())};
 /* márgenes del cuaderno */
 function scMgSet(m){SC.mg=m;$('#scMgClear').classList.toggle('hide',!m);if(m){S.opts.scMg=[m.x0/SC.W,m.y0/SC.H,m.x1/SC.W,m.y1/SC.H];saveOpts()}scDraw()}
 $('#scMgClear').onclick=()=>{delete S.opts.scMg;saveOpts();scMgSet(null)};
@@ -1138,11 +1204,11 @@ async function scRun(){const t=+$('#scT').value,N=SC.W*SC.H,bin=new Uint8Array(N
   const lines=[];for(const c of cs.sort((a,b)=>a.x0-b.x0)){const cy=(c.y0+c.y1)/2;let best=null,bd=1e9;for(const l of lines){const q=l.last,dx=c.x0-q.x1,dy=Math.abs(cy-(q.y0+q.y1)/2);if(dx<mh*5&&dx>-mh&&dy<mh*.65&&dy+dx*.05<bd){bd=dy+dx*.05;best=l}}
     if(!best){best={cs:[]};lines.push(best)}best.cs.push(c);best.last=c}
   for(const l of lines)l.cy=l.cs.reduce((s,q)=>s+(q.y0+q.y1)/2,0)/l.cs.length;
-  lines.sort((a,b)=>a.cy-b.cy);SC.comps=[];for(const L of lines){L.cs.sort((a,b)=>a.x0-b.x0);const hh=L.cs.map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),lmh=hh[hh.length>>1];const bots=L.cs.map(c=>c.y1).sort((a,b)=>a-b);const base=bots[Math.floor(bots.length*.45)];
+  lines.sort((a,b)=>a.cy-b.cy);SC.lines=lines.map(L=>({cs:L.cs}));SC.comps=[];for(const L of lines){L.cs.sort((a,b)=>a.x0-b.x0);const hh=L.cs.map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),lmh=hh[hh.length>>1];const bots=L.cs.map(c=>c.y1).sort((a,b)=>a-b);const base=bots[Math.floor(bots.length*.45)];
     for(const c of L.cs){c.base=base;c.pxU=lmh/.6;SC.comps.push(c)}}
   scDraw();scInfo()}
 function scInfo(){const n=SC.saved.length,set=[...new Set(SC.saved.map(q=>q.ch))].join(' ');$('#scInfo').textContent=n?`${n} guardadas de esta foto: ${set}`:'Toca una letra o arrastra un recuadro a su alrededor. Si hace falta, acerca con + o con dos dedos.';$('#scUndo').disabled=!n}
-$('#scFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=await fileImg(f);Object.assign(SC,imgToData(img,2200));SC.saved=[];SC.sel=null;SC.mg=null;$('#scSaveAll').disabled=true;$('#scSaveAll').textContent='Guardar las seguras';$('#scPanel').classList.add('hide');$('#scInfo').textContent='Analizando…';await tick();
+$('#scFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=await fileImg(f);Object.assign(SC,imgToData(img,2200));SC.saved=[];SC.sel=null;SC.mg=null;SCAI.txt=null;$('#scAiBox').classList.add('hide');$('#scSaveAll').disabled=true;$('#scSaveAll').textContent='Guardar las seguras';$('#scPanel').classList.add('hide');$('#scInfo').textContent='Analizando…';await tick();
   SC.B=bgEstimate(SC.data,SC.W,SC.H);SC.D=darkness(SC.data,SC.B,SC.W,SC.H);
   const bs=Math.max(1,Math.ceil(SC.W/420)),sw=Math.ceil(SC.W/bs),sh=Math.ceil(SC.H/bs),acc=new Float32Array(sw*sh),cells=[];for(let y=0;y<SC.H;y++)for(let x=0;x<SC.W;x++)acc[((y/bs)|0)*sw+((x/bs)|0)]+=SC.D[y*SC.W+x];
   for(let i=0;i<sw*sh;i++){const v=acc[i]/(bs*bs);if(v>.02)cells.push(i%sw,(i/sw)|0,Math.min(v,.5))}
@@ -1494,9 +1560,9 @@ Reglas: no copies los enunciados; cada ejercicio va con (Activity: respuesta) y,
 
 ${guide}`}
 function aiClean(t){t=t.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/^```[a-z]*\s*|```\s*$/gim,'').trim();t=t.replace(/^(aquí tienes|claro|por supuesto)[^\n]*\n+/i,'');return t.trim()}
-async function aiCall(sys,user,imgs,onText){const d=await aiDetect();if(!$('#aiModel').value.trim())aiUseModels(d);const type=d.type,model=$('#aiModel').value.trim()||'local',b=aiBase();AI.ctl=new AbortController();let body,url;
-  if(type==='ollama'){url=b+'/api/chat';body={model,stream:true,messages:[{role:'system',content:sys},{role:'user',content:user,...(imgs.length?{images:imgs}:{})}],options:{temperature:.3}}}
-  else{url=b+'/v1/chat/completions';body={model,stream:true,temperature:.3,messages:[{role:'system',content:sys},{role:'user',content:[{type:'text',text:user},...imgs.map(d=>({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+d}}))]}]}}
+async function aiCall(sys,user,imgs,onText,temp=.3){const d=await aiDetect();if(!$('#aiModel').value.trim())aiUseModels(d);const type=d.type,model=$('#aiModel').value.trim()||'local',b=aiBase();AI.ctl=new AbortController();let body,url;
+  if(type==='ollama'){url=b+'/api/chat';body={model,stream:true,messages:[{role:'system',content:sys},{role:'user',content:user,...(imgs.length?{images:imgs}:{})}],options:{temperature:temp}}}
+  else{url=b+'/v1/chat/completions';body={model,stream:true,temperature:temp,messages:[{role:'system',content:sys},{role:'user',content:[{type:'text',text:user},...imgs.map(d=>({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+d}}))]}]}}
   const res=await fetch(url,{method:'POST',headers:aiHeaders(),body:JSON.stringify(body),signal:AI.ctl.signal});if(!res.ok){let t='';try{t=await res.text()}catch(e){}const err=new Error(aiErr(null,res));err.shown=1;if(imgs.length&&/image|imagen|mmproj|vision|multimodal|multi-modal/i.test(t))err.noimg=1;throw err}
   const rd=res.body.getReader(),dec=new TextDecoder();let buf='',out='';
   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){let ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!ln)continue;if(ln.startsWith('data:'))ln=ln.slice(5).trim();if(ln==='[DONE]')continue;
