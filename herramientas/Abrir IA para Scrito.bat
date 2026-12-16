@@ -352,7 +352,6 @@ echo.
 echo   La URL y la clave son siempre las mismas: si ya las pusiste en
 echo   Scrito ^(tambien en el movil^), no tienes que volver a cambiarlas.
 echo   Scrito se abre ya con la URL y la clave puestas.
-echo   El chat con tu IA esta en https://drac311.github.io/scrito/chat/
 echo   Si usas otro navegador o el movil, copialas en
 echo   "Conexion con tu IA" ^(la URL ya esta copiada^).
 echo  ----------------------------------------------
