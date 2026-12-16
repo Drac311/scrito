@@ -3,7 +3,11 @@ chcp 65001 >nul
 setlocal EnableDelayedExpansion
 title IA para Scrito
 cd /d "%~dp0"
-set "CFG=%~dp0scrito-ia.cfg"
+rem Los ajustes (y la clave) se guardan en tu usuario, asi no cambian aunque muevas o vuelvas a descargar este archivo
+set "CFGDIR=%APPDATA%\Scrito"
+if not exist "%CFGDIR%" mkdir "%CFGDIR%" >nul 2>&1
+set "CFG=%CFGDIR%\scrito-ia.cfg"
+if not exist "%CFG%" if exist "%~dp0scrito-ia.cfg" copy /y "%~dp0scrito-ia.cfg" "%CFG%" >nul
 
 echo.
 echo  ==============================================
@@ -269,13 +273,20 @@ set "POL=%TEMP%\scrito-ngrok-policy.yml"
 call :escribirPolitica
 taskkill /f /im ngrok.exe >nul 2>&1
 set "HOSTH=!TARGET:http://=!"
-start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! --traffic-policy-file "%POL%"
+set "URLARG="
+if defined NGROK_URL set "URLARG=--url=!NGROK_URL!"
+start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! !URLARG! --traffic-policy-file "%POL%"
 call :urlNgrok
+if not defined URL if defined URLARG (
+  taskkill /f /im ngrok.exe >nul 2>&1
+  start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! --traffic-policy-file "%POL%"
+  call :urlNgrok
+)
 set "PROTEGIDO=1"
 if not defined URL (
   echo  ngrok no acepta la proteccion con clave en tu cuenta; lo abro sin ella.
   taskkill /f /im ngrok.exe >nul 2>&1
-  start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH!
+  start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! !URLARG!
   set "PROTEGIDO="
   call :urlNgrok
 )
@@ -284,6 +295,9 @@ if not defined URL (
   pause
   exit /b 1
 )
+if defined NGROK_URL if /i not "!URL!"=="!NGROK_URL!" echo  Aviso: ngrok te ha dado otra direccion distinta de la de siempre.
+set "NGROK_URL=!URL!"
+call :guardarCfg
 echo|set /p="!URL!"|clip
 echo.
 echo  ----------------------------------------------
@@ -292,6 +306,8 @@ echo     Modelo: !SHOWNAME!   ^(con !SERVER!^)
 echo     URL:    !URL!
 if defined PROTEGIDO echo     Clave:  !SCRITO_KEY!
 echo.
+echo   La URL y la clave son siempre las mismas: si ya las pusiste en
+echo   Scrito ^(tambien en el movil^), no tienes que volver a cambiarlas.
 echo   Scrito se abre ya con la URL y la clave puestas.
 echo   Si usas otro navegador o el movil, copialas en
 echo   "Conexion con tu IA" ^(la URL ya esta copiada^).
@@ -333,6 +349,7 @@ exit /b 0
 >> "%CFG%" echo EXTRA_DIR=!EXTRA_DIR!
 >> "%CFG%" echo SCRITO_KEY=!SCRITO_KEY!
 >> "%CFG%" echo NGROK_OK=!NGROK_OK!
+>> "%CFG%" echo NGROK_URL=!NGROK_URL!
 exit /b 0
 
 :buscarNgrok
