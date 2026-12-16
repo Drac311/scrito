@@ -239,6 +239,10 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
 .vars canvas{display:block;width:64px;height:64px}
 .vars button{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;border:0;background:var(--red);color:#fff;font-weight:700;padding:0;line-height:1}
 .tpl{width:100%;max-width:360px;border:1px solid var(--line);border-radius:6px;background:#fff}
+.scview{display:block;width:100%;height:min(62vh,560px);background:#2b2622;border-radius:12px;touch-action:none;cursor:crosshair}
+.scpanel{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.scprev{display:flex;flex-direction:column;gap:4px;max-width:240px}.scprev canvas{width:240px;height:240px;border-radius:10px;background:#fff;border:1px solid var(--line);touch-action:none}
+.scform{flex:1 1 180px}@media(max-width:860px){.scpanel{position:fixed;left:8px;right:8px;bottom:8px;z-index:30;margin:0;box-shadow:0 10px 40px #0005;gap:10px;padding:10px;max-height:60vh;overflow:auto}.scprev{max-width:150px}.scprev canvas{width:150px;height:150px}.scprev small{font-size:11px}}#scCh{font-size:28px;width:90px;text-align:center}
 .pop{position:absolute;z-index:5;display:flex;gap:6px;background:var(--card);border:1px solid var(--line);padding:6px;border-radius:10px;box-shadow:0 6px 20px #0003}
 .pop input{width:70px}
 </style>
@@ -301,17 +305,23 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
     </div>
 
     <div id="mScan" class="hide" style="margin-top:14px">
-      <p class="note">Sube una foto de apuntes tuyos y escribe lo que pone, línea por línea. La app busca cada letra guiándose por tu texto, así que funciona aunque la letra sea fea, torcida, pegada o con trazos rotos. Las letras dudosas salen en naranja para que las revises.</p>
+      <p class="note">Sube una foto de tus apuntes. Toca una letra (o arrastra un recuadro alrededor), escribe cuál es y guárdala. Así con todas las que quieras: cuantas más, mejor. Con dos dedos haces zoom y te mueves por la foto.</p>
       <div class="row"><label class="btn pri" style="display:inline-flex;align-items:center">Subir foto de apuntes<input type="file" id="scFile" accept="image/*" hidden></label><label class="f" style="flex:1 1 180px;margin:0"><b>Sensibilidad</b><input type="range" id="scT" min=".1" max=".5" step=".01" value=".24"></label></div>
-      <div id="scWork" class="hide" style="margin-top:12px;position:relative">
-        <canvas class="stage" id="scStage" width="10" height="10"></canvas>
-        <label class="f"><b>¿Qué pone en la foto? Escríbelo igual, una línea por renglón</b><textarea id="scTxt" style="min-height:110px" placeholder="El viernes fuimos al museo&#10;y vimos los planetas"></textarea></label>
-        <div class="row">
-          <button class="btn pri" id="scRec">Reconocer letras</button>
-          <button class="btn" id="scSave">Guardar en mi letra</button>
+      <div id="scWork" class="hide" style="margin-top:12px">
+        <div class="row" style="margin-bottom:8px"><div class="seg" id="scTool"><button data-v="sel" aria-pressed="true">Seleccionar</button><button data-v="pan">Mover</button></div><button class="btn sm" id="scZin" aria-label="Acercar">+</button><button class="btn sm" id="scZout" aria-label="Alejar">−</button><button class="btn sm" id="scFit">Ver entera</button></div>
+        <canvas id="scView" class="scview"></canvas>
+        <div id="scPanel" class="scpanel hide">
+          <div class="scprev"><canvas id="scPrev" width="240" height="240"></canvas><small>Arrastra las líneas: la azul es donde apoya la letra y la discontinua, la altura de una minúscula.</small></div>
+          <div class="scform">
+            <label class="f"><b>¿Qué letra es?</b><input type="text" id="scCh" maxlength="2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
+            <div class="row"><button class="btn pri" id="scOk">Guardar letra</button><button class="btn" id="scCancel">Cancelar</button></div>
+          </div>
         </div>
         <p class="note" id="scInfo"></p>
+        <div class="row"><button class="btn sm" id="scUndo" disabled>Deshacer la última</button></div>
       </div>
+    </div>
+  </div>
     </div>
   </div>
 </section>
@@ -959,16 +969,48 @@ async function tplExtract(){const p=await ensureProfile();const q=tst.pts;const 
   await prepProfile(p);refreshProfiles();onGlyphs();$('#tplInfo').textContent=`${got.length} caracteres extraídos.`;toast(`${got.length} caracteres añadidos a ${p.name}`);await dbSaveProfile(p,got)}
 
 /* --- escanear apuntes --- */
-const SC={};let scPop=null;
-const scList=()=>SC.chars||SC.comps||[];
-const sst=makeStage($('#scStage'),{onTap:(x,y)=>{const c=scList().find(c=>x>=c.x0-3&&x<=c.x1+3&&y>=c.y0-3&&y<=c.y1+3);if(c){scAsk(c);return true}return false}});
-sst.tool='none';
-sst.boxes=(x,sc)=>{const L=scList();x.lineWidth=2*sc;for(const c of L){const rec=!!SC.chars;x.strokeStyle=c===SC.sel?'#1f3fbf':!c.ch?'rgba(120,120,120,.6)':rec&&!c.ok?'#f08c00':c.ch?'#13895a':'rgba(31,63,191,.8)';x.strokeRect(c.x0-2,c.y0-2,c.x1-c.x0+4,c.y1-c.y0+4);if(c.ch){x.fillStyle=rec&&!c.ok?'#c26a00':'#13895a';x.font=`600 ${16*sc}px Figtree`;x.fillText(c.ch,c.x0,c.y0-5*sc)}}};
+const SC={saved:[]};
+/* ---- vista con zoom y desplazamiento ---- */
+const scV={s:1,ox:0,oy:0},scCv=$('#scView');let scTool='sel';
+/* al abrir: se acerca hasta que las letras se ven grandes y se empieza por la primera línea */
+function scStart(){const r=scCv.getBoundingClientRect(),cs=SC.comps||[];scFit();if(!cs.length||!r.width)return;const hs=cs.map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),mh=hs[hs.length>>1],want=34/mh;if(want<=scV.s*1.15)return;
+  scV.s=want;const x0=Math.min(...cs.map(c=>c.x0)),top=cs.slice().sort((a,b)=>a.y0-b.y0)[Math.min(cs.length-1,2)].y0;scV.ox=r.width*.04-x0*scV.s;scV.oy=r.height*.18-top*scV.s;scDraw()}
+function scFit(){const r=scCv.getBoundingClientRect();if(!SC.W||!r.width)return;scV.s=Math.min(r.width/SC.W,r.height/SC.H);scV.ox=(r.width-SC.W*scV.s)/2;scV.oy=(r.height-SC.H*scV.s)/2;scDraw()}
+function scDraw(){const r=scCv.getBoundingClientRect(),dpr=devicePixelRatio||1;if(!r.width||!SC.c)return;const W=Math.round(r.width*dpr),H=Math.round(r.height*dpr);if(scCv.width!==W||scCv.height!==H){scCv.width=W;scCv.height=H}
+  const x=scCv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.fillStyle='#2b2622';x.fillRect(0,0,W,H);x.setTransform(dpr*scV.s,0,0,dpr*scV.s,dpr*scV.ox,dpr*scV.oy);x.imageSmoothingQuality='high';x.drawImage(SC.c,0,0);
+  const px=1/scV.s;x.lineWidth=1.5*px;
+  if(scV.s>.45&&SC.comps){x.strokeStyle='rgba(31,63,191,.28)';for(const c of SC.comps)x.strokeRect(c.x0-2,c.y0-2,c.x1-c.x0+4,c.y1-c.y0+4)}
+  x.font=`600 ${15*px}px Figtree,sans-serif`;
+  for(const q of SC.saved){x.strokeStyle='#13895a';x.lineWidth=2*px;x.strokeRect(q.b.x0,q.b.y0,q.b.x1-q.b.x0,q.b.y1-q.b.y0);x.fillStyle='#13895a';x.fillText(q.ch,q.b.x0,q.b.y0-4*px)}
+  const b=SC.sel&&SC.sel.box||SC.drag;if(b){x.strokeStyle='#1f3fbf';x.lineWidth=2.5*px;x.setLineDash([6*px,4*px]);x.strokeRect(Math.min(b.x0,b.x1),Math.min(b.y0,b.y1),Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));x.setLineDash([])}}
+const scImg=(cx,cy)=>{const r=scCv.getBoundingClientRect();return[(cx-r.left-scV.ox)/scV.s,(cy-r.top-scV.oy)/scV.s]};
+function scZoom(f,cx,cy){const r=scCv.getBoundingClientRect();if(cx===undefined){cx=r.left+r.width/2;cy=r.top+r.height/2}const[ix,iy]=scImg(cx,cy),fit=Math.min(r.width/SC.W,r.height/SC.H);scV.s=clamp(scV.s*f,fit*.8,Math.max(8,fit*30));scV.ox=cx-r.left-ix*scV.s;scV.oy=cy-r.top-iy*scV.s;scDraw()}
+{const ptr=new Map();let g=null;
+ scCv.addEventListener('pointerdown',e=>{if(!SC.c)return;try{scCv.setPointerCapture(e.pointerId)}catch(_){}ptr.set(e.pointerId,[e.clientX,e.clientY]);
+   if(ptr.size===2){const[a,b]=[...ptr.values()];g={k:'pinch',d:Math.hypot(a[0]-b[0],a[1]-b[1]),m:[(a[0]+b[0])/2,(a[1]+b[1])/2],v:{...scV}};SC.drag=null;return}
+   g={k:scTool==='pan'||e.button===1?'pan':'sel',x:e.clientX,y:e.clientY,v:{...scV},moved:false,p:scImg(e.clientX,e.clientY)}});
+ scCv.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId)||!g)return;ptr.set(e.pointerId,[e.clientX,e.clientY]);
+   if(g.k==='pinch'&&ptr.size>=2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2],r=scCv.getBoundingClientRect(),f=d/g.d;
+     const ix=(g.m[0]-r.left-g.v.ox)/g.v.s,iy=(g.m[1]-r.top-g.v.oy)/g.v.s;scV.s=clamp(g.v.s*f,.02,40);scV.ox=m[0]-r.left-ix*scV.s;scV.oy=m[1]-r.top-iy*scV.s;scDraw();return}
+   const dx=e.clientX-g.x,dy=e.clientY-g.y;if(Math.hypot(dx,dy)>6)g.moved=true;
+   if(g.k==='pan'){scV.ox=g.v.ox+dx;scV.oy=g.v.oy+dy;scDraw()}
+   else if(g.k==='sel'&&g.moved){const q=scImg(e.clientX,e.clientY);SC.drag={x0:g.p[0],y0:g.p[1],x1:q[0],y1:q[1]};scDraw()}});
+ const up=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);if(!g)return;
+   if(g.k==='pinch'){if(!ptr.size)g=null;return}
+   if(g.k==='sel'){if(g.moved&&SC.drag){const d=SC.drag;SC.drag=null;scSelect({x0:Math.min(d.x0,d.x1),y0:Math.min(d.y0,d.y1),x1:Math.max(d.x0,d.x1),y1:Math.max(d.y0,d.y1)},null)}
+     else if(!g.moved){const[x,y]=g.p,c=(SC.comps||[]).filter(c=>x>=c.x0-4&&x<=c.x1+4&&y>=c.y0-4&&y<=c.y1+4).sort((a,b)=>a.a-b.a)[0];if(c)scSelect({x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1},c);else{SC.sel=null;$('#scPanel').classList.add('hide');scDraw()}}}
+   g=null};
+ scCv.addEventListener('pointerup',up);scCv.addEventListener('pointercancel',up);
+ scCv.addEventListener('wheel',e=>{if(!SC.c)return;e.preventDefault();scZoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false})}
+segInit('#scTool','sel',v=>{scTool=v;scCv.style.cursor=v==='pan'?'grab':'crosshair'});
+$('#scZin').onclick=()=>scZoom(1.5);$('#scZout').onclick=()=>scZoom(1/1.5);$('#scFit').onclick=scFit;
+new ResizeObserver(()=>scDraw()).observe(scCv);
+/* ---- detección de letras (solo para poder tocarlas y saber el renglón) ---- */
 async function scRun(){const t=+$('#scT').value,N=SC.W*SC.H,bin=new Uint8Array(N);for(let i=0;i<N;i++)bin[i]=SC.D[i]>t;
   {const W=SC.W,H=SC.H,Lh=Math.max(40,W*.04|0),Lv=Math.max(40,H*.04|0),kill=new Uint8Array(N);
    for(let y=0;y<H;y++){let a=-1;for(let x=0;x<=W;x++){const on=x<W&&bin[y*W+x];if(on&&a<0)a=x;if(!on&&a>=0){if(x-a>=Lh)for(let k=a;k<x;k++)kill[y*W+k]=1;a=-1}}}
    for(let x=0;x<W;x++){let a=-1;for(let y=0;y<=H;y++){const on=y<H&&bin[y*W+x];if(on&&a<0)a=y;if(!on&&a>=0){if(y-a>=Lv)for(let k=a;k<y;k++)kill[k*W+x]=1;a=-1}}}
-   for(let i=0;i<N;i++)if(kill[i])bin[i]=0}
+   for(let i=0;i<N;i++)if(kill[i])bin[i]=0;SC.kill=kill}
   const{lab,comps}=components(bin,SC.W,SC.H);SC.lab=lab;SC.chars=null;SC.allComps=comps.filter(c=>c.a>=4&&(c.x1-c.x0)<SC.W*.4&&(c.y1-c.y0)<SC.H*.3);
   let cs=comps.filter(c=>{const w=c.x1-c.x0+1,h=c.y1-c.y0+1;return c.a>=14&&w<SC.W*.3&&h<SC.H*.3&&w/h<9&&h/w<9});
   const hs=cs.map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),mh=hs[hs.length>>1]||10;
@@ -980,90 +1022,58 @@ async function scRun(){const t=+$('#scT').value,N=SC.W*SC.H,bin=new Uint8Array(N
   for(const l of lines)l.cy=l.cs.reduce((s,q)=>s+(q.y0+q.y1)/2,0)/l.cs.length;
   lines.sort((a,b)=>a.cy-b.cy);SC.comps=[];for(const L of lines){L.cs.sort((a,b)=>a.x0-b.x0);const hh=L.cs.map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),lmh=hh[hh.length>>1];const bots=L.cs.map(c=>c.y1).sort((a,b)=>a-b);const base=bots[Math.floor(bots.length*.45)];
     for(const c of L.cs){c.base=base;c.pxU=lmh/.6;SC.comps.push(c)}}
-  sst.draw();$('#scInfo').textContent=`${SC.comps.length} letras detectadas en ${lines.length} líneas. Etiquetadas: ${SC.comps.filter(c=>c.ch).length}.`}
-$('#scFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=await fileImg(f);Object.assign(SC,imgToData(img,1800));$('#scInfo').textContent='Analizando…';await tick();
+  scDraw();scInfo()}
+function scInfo(){const n=SC.saved.length,set=[...new Set(SC.saved.map(q=>q.ch))].join(' ');$('#scInfo').textContent=n?`${n} guardadas de esta foto: ${set}`:'Toca una letra o arrastra un recuadro a su alrededor. Si hace falta, acerca con + o con dos dedos.';$('#scUndo').disabled=!n}
+$('#scFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=await fileImg(f);Object.assign(SC,imgToData(img,2200));SC.saved=[];SC.sel=null;$('#scPanel').classList.add('hide');$('#scInfo').textContent='Analizando…';await tick();
   SC.B=bgEstimate(SC.data,SC.W,SC.H);SC.D=darkness(SC.data,SC.B,SC.W,SC.H);
   const bs=Math.max(1,Math.ceil(SC.W/420)),sw=Math.ceil(SC.W/bs),sh=Math.ceil(SC.H/bs),acc=new Float32Array(sw*sh),cells=[];for(let y=0;y<SC.H;y++)for(let x=0;x<SC.W;x++)acc[((y/bs)|0)*sw+((x/bs)|0)]+=SC.D[y*SC.W+x];
   for(let i=0;i<sw*sh;i++){const v=acc[i]/(bs*bs);if(v>.02)cells.push(i%sw,(i/sw)|0,Math.min(v,.5))}
   const ang=skewAngle(cells,sw,sh,20);
   if(Math.abs(ang)>.3){let r=0,g=0,b=0,n=0;for(let i=0;i<SC.W*SC.H;i+=97){r+=SC.B[i*3];g+=SC.B[i*3+1];b+=SC.B[i*3+2];n++}const c=document.createElement('canvas');c.width=SC.W;c.height=SC.H;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle=`rgb(${r/n|0},${g/n|0},${b/n|0})`;x.fillRect(0,0,SC.W,SC.H);x.translate(SC.W/2,SC.H/2);x.rotate(-ang*Math.PI/180);x.drawImage(SC.c,-SC.W/2,-SC.H/2);
     SC.c=c;SC.data=x.getImageData(0,0,SC.W,SC.H);SC.B=bgEstimate(SC.data,SC.W,SC.H);SC.D=darkness(SC.data,SC.B,SC.W,SC.H)}
-  $('#scWork').classList.remove('hide');sst.set(SC.c,SC.W,SC.H);scRun();if(Math.abs(ang)>.3)toast('Foto enderezada '+ang.toFixed(1).replace('.',',')+'°')});
-$('#scT').addEventListener('change',()=>{if(SC.D){const had=!!SC.chars;scRun();if(had&&$('#scTxt').value.trim())scRecognize()}});
-/* --- reconocimiento guiado por el texto (sirve para letra fea, torcida, pegada o rota) --- */
-const EXA=ch=>/[bdfhklt0-9A-ZÁÉÍÓÚÑ¡!¿?]/.test(ch)?1:/[ijáéíóúñü]/.test(ch)?.45:0,EXD=ch=>/[gjpqyç]/.test(ch)?1:/[,;]/.test(ch)?.4:0;
-const FW=ch=>/[il1.,;:!¡'|ı]/.test(ch)?.45:/[fjrt()\-"¿?]/.test(ch)?.72:/[mwMW%]/.test(ch)?1.5:/[A-ZÁÉÍÓÚÑ0-9]/.test(ch)?1.12:1;
-function scBands(){const W=SC.W,H=SC.H,lab=SC.lab,cs=SC.allComps;if(!cs.length)return[];
-  const hs=cs.filter(c=>c.a>=20).map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),mh=hs[hs.length>>1]||12;SC.mh=mh;
-  const P=new Float32Array(H);for(const c of cs)for(let y=c.y0;y<=c.y1;y++){let n=0;for(let x=c.x0;x<=c.x1;x++)if(lab[y*W+x]===c.id)n++;P[y]+=n}
-  const r=Math.max(2,Math.round(mh*.35)),S=new Float32Array(H);let acc=0;for(let y=0;y<H+r;y++){if(y<H)acc+=P[y];if(y-2*r-1>=0)acc-=P[y-2*r-1];if(y-r>=0&&y-r<H)S[y-r]=acc}
-  let mx=0;for(let y=0;y<H;y++)mx=Math.max(mx,S[y]);const peaks=[];
-  for(let y=1;y<H-1;y++){if(S[y]<mx*.1||S[y]<S[y-1]||S[y]<S[y+1])continue;const last=peaks[peaks.length-1];if(last!==undefined&&y-last<mh*1.05){if(S[y]>S[last])peaks[peaks.length-1]=y;continue}peaks.push(y)}
-  const bands=[];for(let k=0;k<peaks.length;k++){let a=k?bands[k-1].y1+1:0,b=H-1;if(k<peaks.length-1){let mi=peaks[k],mv=1e18;for(let y=peaks[k];y<=peaks[k+1];y++)if(S[y]<mv){mv=S[y];mi=y}b=mi}bands.push({y0:a,y1:b,pk:peaks[k],comps:[]})}
-  const cb=new Int16Array(lab.length?Math.max(...cs.map(c=>c.id))+1:1).fill(-1);
-  for(const c of cs){const cy=(c.y0+c.y1)/2;let bi=bands.findIndex(b=>cy>=b.y0&&cy<=b.y1);if(bi<0)continue;cb[c.id]=bi;bands[bi].comps.push(c)}
-  const areas=bands.map(b=>b.comps.reduce((s,c)=>s+c.a,0)),amax=Math.max(...areas,1);
-  const out=bands.filter((b,i)=>areas[i]>amax*.04);SC.cb=new Int16Array(cb.length).fill(-1);
-  out.forEach((b,i)=>{for(const c of b.comps)SC.cb[c.id]=i;
-    const R=new Float32Array(b.y1-b.y0+1);for(const c of b.comps)for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++)if(lab[y*W+x]===c.id&&y>=b.y0&&y<=b.y1)R[y-b.y0]++;
-    let am=0;for(let y=1;y<R.length;y++)if(R[y]>R[am])am=y;let t0=am,t1=am;while(t0>0&&R[t0-1]>R[am]*.45)t0--;while(t1<R.length-1&&R[t1+1]>R[am]*.45)t1++;
-    b.base=b.y0+t1;b.pxU=Math.max(mh*.9,(t1-t0+1)/.45);if(!isFinite(b.pxU)||b.pxU<4)b.pxU=mh/.6;
-    const xh=b.pxU*.45,yA=b.base-xh*1.2,yD=b.base+xh*.28,col=new Float32Array(W),cA=new Float32Array(W),cD=new Float32Array(W);let xa=W,xb=-1;for(const c of b.comps)for(let y=c.y0;y<=c.y1;y++)for(let x=c.x0;x<=c.x1;x++)if(lab[y*W+x]===c.id){col[x]++;if(y<yA)cA[x]++;if(y>yD)cD[x]++;if(x<xa)xa=x;if(x>xb)xb=x}b.col=col;b.cA=cA;b.cD=cD;b.xa=xa;b.xb=xb});
-  return out}
-function textForBands(text,bands){let tl=text.split('\n').map(s=>s.trim()).filter(Boolean);if(tl.length===bands.length)return tl;
-  const words=tl.join(' ').split(/\s+/).filter(Boolean),ww=words.map(w=>[...w].reduce((s,c)=>s+FW(c),0)+.8),tot=ww.reduce((a,b)=>a+b,0),bw=bands.map(b=>b.xb-b.xa+1),btot=bw.reduce((a,b)=>a+b,0),out=bands.map(()=>[]);
-  let cum=0,bi=0,bcum=bw[0]/btot;words.forEach((w,i)=>{const mid=(cum+ww[i]/2)/tot;while(bi<bands.length-1&&mid>bcum){bi++;bcum+=bw[bi]/btot}out[bi].push(w);cum+=ww[i]});return out.map(a=>a.join(' '))}
-function alignBand(b,T){const P=b.col,res=[];const toks=[...T.replace(/\s+/g,' ').trim()];if(!toks.length||b.xb<b.xa)return res;
-  const s=b.xa,e=b.xb+1,F=toks.map(c=>c===' '?.6:FW(c)),u=(e-s)/F.reduce((x,y)=>x+y,0);let pm=1;for(let x=s;x<e;x++)pm=Math.max(pm,P[x]);
-  const pre=arr=>{const o=new Float64Array(e-s+1);for(let x=s;x<e;x++)o[x-s+1]=o[x-s]+arr[x];return o},sP=pre(P),sA=pre(b.cA),sD=pre(b.cD),zl=new Int32Array(e-s+1);
-  for(let x=s;x<e;){if(P[x]!==0){x++;continue}let y=x;while(y<e&&P[y]===0)y++;for(let q=x;q<y;q++)zl[q-s]=y-x;x=y}
-  const ink=(x0,x1)=>sP[x1-s]-sP[x0-s];
-  const vert=(ch,x0,x1)=>{const k=ink(x0,x1);if(k<=0)return 3;const pa=Math.min(1,(sA[x1-s]-sA[x0-s])/(k*.1+1)),pd=Math.min(1,(sD[x1-s]-sD[x0-s])/(k*.1+1)),ea=EXA(ch),ed=EXD(ch);return 1.4*(ea-pa)**2*(ea>=.9||pa>.6?1:.5)+1.4*(ed-pd)**2};
-  let cand=[];for(let x=s+1;x<e;x++){const v=P[x];if(v===0){if(P[x-1]!==0||P[x+1]!==0||(x-s)%3===0)cand.push(x)}else if(v<=P[x-1]&&v<=P[x+1])cand.push(x)}
-  if(cand.length>650){const st=cand.length/650,o=[];for(let i=0;i<cand.length;i++)if(Math.floor(i/st)!==Math.floor((i-1)/st))o.push(cand[i]);cand=o}
-  const C=[s,...cand,e],M=C.length,n=toks.length,INF=1e18,dp=Array.from({length:n},()=>new Float64Array(M).fill(INF)),bk=Array.from({length:n},()=>new Int32Array(M).fill(-1));
-  const cc=x=>x>=e||x<=s?0:P[x]===0?-Math.min(1.2,zl[x-s]/(u*.45)):1.6*P[x]/pm;
-  const cost=(k,a,z)=>{const ch=toks[k],wd=C[z]-C[a],E=F[k]*u;
-    if(ch===' '){if(wd>E*5)return INF;const kk=ink(C[a],C[z]);return 3*kk/(Math.max(1,wd)*pm*.25+1)-(wd>0?Math.min(1.5,wd/(u*.5)):0)+(wd===0?1.2:0)}
-    if(wd<E*.22||wd>E*3.4)return INF;return 1.6*((wd-E)/u)**2+vert(ch,C[a],C[z])};
-  for(let z=0;z<M;z++){const v=cost(0,0,z);if(z>0||toks[0]===' ')if(v<INF)dp[0][z]=v+cc(C[z])}
-  for(let k=1;k<n;k++){const sp=toks[k]===' ';for(let z=0;z<M;z++){if(k===n-1&&z!==M-1)continue;let best=INF,ba=-1;const lim=C[z]-F[k]*u*(sp?5:3.4);for(let a=z-(sp?0:1);a>=0&&C[a]>=lim;a--){if(dp[k-1][a]>=INF)continue;const cv=cost(k,a,z);if(cv>=INF)continue;const v=dp[k-1][a]+cv;if(v<best){best=v;ba=a}}if(ba>=0){dp[k][z]=best+(z<M-1?cc(C[z]):0);bk[k][z]=ba}}}
-  if(dp[n-1][M-1]>=INF){let x=s;toks.forEach((ch,k)=>{const x2=k===n-1?e:Math.round(x+F[k]*u);if(ch!==' ')res.push({ch,x0:x,x1:x2,ok:false});x=x2});return res}
-  const cuts=[];let z=M-1;for(let k=n-1;k>=0;k--){cuts.unshift(z);z=bk[k][z]}
-  let a0=0;cuts.forEach((zz,k)=>{const ch=toks[k],x0=C[a0],x1=C[zz];if(ch!==' '){const E=F[k]*u,r=(x1-x0)/E,cutBad=(zz<M-1&&P[C[zz]]>pm*.55)||(a0>0&&P[C[a0]]>pm*.55);res.push({ch,x0,x1,ok:r>.42&&r<2.2&&!cutBad&&vert(ch,x0,x1)<.9})}a0=zz});
-  return res}
-function scRecognize(){const text=$('#scTxt').value.trim();if(!SC.D){toast('Sube primero la foto.');return}if(!text){toast('Escribe lo que pone en la foto.');return}
-  const bands=scBands();if(!bands.length){toast('No encuentro escritura en la foto. Prueba a subir la sensibilidad.');return}
-  const tl=textForBands(text,bands),W=SC.W,lab=SC.lab,chars=[];
-  bands.forEach((b,bi)=>{for(const r of alignBand(b,tl[bi]||'')){let y0=1e9,y1=-1,x0=1e9,x1=-1;const hy=new Map();let tot=0;for(const c of b.comps){if(c.x1<r.x0||c.x0>=r.x1)continue;for(let y=c.y0;y<=c.y1;y++)for(let x=Math.max(c.x0,r.x0);x<=Math.min(c.x1,r.x1-1);x++)if(lab[y*W+x]===c.id){if(y<y0)y0=y;if(y>y1)y1=y;if(x<x0)x0=x;if(x>x1)x1=x;hy.set(y,(hy.get(y)||0)+1);tot++}}
-    if(y1<0)continue;let q0=y0,q1=y1,acc=0;for(let y=y0;y<=y1;y++){acc+=hy.get(y)||0;if(acc<tot*.08)q0=y+1;if(acc<=tot*.92)q1=y+1}chars.push({ch:r.ch,x0,x1,y0,y1,q0,q1:Math.min(q1,y1),cx0:r.x0,cx1:r.x1,band:bi,ok:r.ok})}});
-  bands.forEach((b,bi)=>{const cs=chars.filter(c=>c.band===bi),med=a=>{const t=[...a].sort((p,q)=>p-q);return t.length?t[t.length>>1]:null};
-    const xs=cs.filter(c=>XCL.includes(c.ch)),bot=med(cs.filter(c=>XCL.includes(c.ch)||ACL.includes(c.ch)||/[A-Z0-9]/.test(c.ch)).map(c=>c.q1)),xh0=med(xs.map(c=>c.q1-c.q0+1)),xh=xh0?xh0*1.12:null;
-    if(bot!==null)b.base=bot;if(xh)b.pxU=Math.max(6,xh/.45)});
-  SC.bands=bands;SC.chars=chars;SC.sel=null;sst.draw();scInfoRec();
-  const typed=tl.join('').replace(/\s/g,'').length;if(bands.length!==text.split('\n').filter(s=>s.trim()).length)toast(`Veo ${bands.length} ${bands.length===1?'línea':'líneas'} en la foto y has escrito ${text.split('\n').filter(s=>s.trim()).length}. He repartido el texto; revisa las naranjas.`,6000);
-  else if(chars.length<typed)toast('Algunas letras no se encontraron. Revisa el texto o la sensibilidad.')}
-function scInfoRec(){const n=SC.chars.length,bad=SC.chars.filter(c=>!c.ok&&c.ch).length;$('#scInfo').textContent=`${n} letras reconocidas en ${SC.bands.length} líneas.${bad?` ${bad} en naranja: compruébalas (tócalas para corregirlas o quitarlas).`:' Todas parecen correctas.'}`}
-function scGlyph(c){const W=SC.W,lab=SC.lab,b=SC.bands[c.band],pad=2,bx0=Math.max(0,c.x0-pad),by0=Math.max(0,c.y0-pad),bx1=Math.min(W-1,c.x1+pad),by1=Math.min(SC.H-1,c.y1+pad),cw=bx1-bx0+1,ch=by1-by0+1,A=new Float32Array(cw*ch);
-  for(let y=by0;y<=by1;y++)for(let x=bx0;x<=bx1;x++){if(x<c.cx0-1||x>c.cx1)continue;let near=false;for(let dy=-1;dy<=1&&!near;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=SC.H||xx>=W)continue;const l=lab[yy*W+xx];if(l&&SC.cb[l]===c.band){near=true;break}}if(near)A[(y-by0)*cw+x-bx0]=smooth(SC.D[y*W+x],.1,.42)}
-  {const bin=new Uint8Array(cw*ch);for(let i=0;i<A.length;i++)bin[i]=A[i]>.35;const{lab:L2,comps:C2}=components(bin,cw,ch),tot=C2.reduce((t,q)=>t+q.a,0),drop=new Set();
-   for(const q of C2){const edge=q.x0<=pad+1||q.x1>=cw-pad-2;if(q.a<tot*.03||(edge&&q.a<tot*.14))drop.add(q.id)}
-   if(drop.size)for(let i=0;i<A.length;i++){if(drop.has(L2[i]))A[i]=0;else if(!L2[i]&&A[i]>0){const y=(i/cw)|0,x=i%cw;let keep=false;for(let dy=-1;dy<=1&&!keep;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=ch||xx>=cw)continue;const l=L2[yy*cw+xx];if(l&&!drop.has(l)){keep=true;break}}if(!keep)A[i]=0}}}
-  let X0=cw,X1=-1,Y0=ch,Y1=-1;for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)if(A[y*cw+x]>.05){if(x<X0)X0=x;if(x>X1)X1=x;if(y<Y0)Y0=y;if(y>Y1)Y1=y}if(X1<0)return null;
-  return alphaToGlyph(A,cw,ch,{x0:X0,y0:Y0,x1:X1,y1:Y1},b.pxU,b.base-by0)}
-function scAsk(c){SC.sel=c;sst.draw();scPop&&scPop.remove();const cv=$('#scStage'),b=cv.getBoundingClientRect(),w=$('#scWork').getBoundingClientRect();const s=Math.min(b.width/SC.W,b.height/SC.H),ox=(b.width-SC.W*s)/2;
-  scPop=document.createElement('div');scPop.className='pop';scPop.style.left=clamp(b.left-w.left+ox+c.x0*s,0,w.width-180)+'px';scPop.style.top=(b.top-w.top+(c.y1+8)*s)+'px';scPop.innerHTML='<input type="text" maxlength="2" aria-label="Carácter"><button class="btn sm pri">OK</button><button class="btn sm">Quitar</button>';
-  $('#scWork').appendChild(scPop);const inp=scPop.querySelector('input');inp.value=c.ch||'';inp.focus();
-  const ok=()=>{c.ch=inp.value.trim()||null;scPop.remove();scPop=null;if(SC.chars){c.ok=true;SC.sel=null;sst.draw();scInfoRec();return}const i=SC.comps.indexOf(c),nx=SC.comps.slice(i+1).find(q=>!q.ch);SC.sel=null;sst.draw();scRunInfo();if(nx&&c.ch)scAsk(nx)};
-  inp.addEventListener('keydown',e=>{if(e.key==='Enter')ok();if(e.key==='Escape'){scPop.remove();scPop=null}});scPop.querySelector('.pri').onclick=ok;scPop.lastChild.onclick=()=>{c.ch=null;inp.value='';ok()}}
-function scRunInfo(){$('#scInfo').textContent=`${SC.comps.length} letras detectadas. Etiquetadas: ${SC.comps.filter(c=>c.ch).length}.`}
-$('#scRec').onclick=e=>withBusy(e.target,async()=>scRecognize());
-$('#scSave').onclick=e=>withBusy(e.target,async()=>{if(SC.chars){const all=SC.chars.filter(c=>c.ch&&[...c.ch].length===1),L=all.filter(c=>c.ok),skip=all.length-L.length;if(!L.length){toast('No hay letras seguras para guardar: toca las naranjas para confirmarlas.');return}const p=await ensureProfile(),got=new Set();let n=0;for(const c of L){const g=scGlyph(c);if(!g)continue;(p.glyphs[c.ch]=p.glyphs[c.ch]||[]).push(g);got.add(c.ch);n++;if(n%12===0)await tick()}await prepProfile(p);refreshProfiles();onGlyphs();toast(`${n} letras guardadas en ${p.name}.${skip?` ${skip} dudosas no se han guardado: tócalas y confírmalas si están bien.`:''}`,5000);await dbSaveProfile(p,[...got]);return}
-  const L=SC.comps?SC.comps.filter(c=>c.ch):[];if(!L.length){toast('Escribe lo que pone en la foto y pulsa Reconocer letras.');return}const p=await ensureProfile(),W=SC.W,got=new Set();
-  for(const c of L){const bx={x0:Math.max(0,c.x0-2),y0:Math.max(0,c.y0-2),x1:Math.min(W-1,c.x1+2),y1:Math.min(SC.H-1,c.y1+2)},A=new Float32Array(W*SC.H),ids=new Set(c.ids);
-    for(let y=bx.y0;y<=bx.y1;y++)for(let x=bx.x0;x<=bx.x1;x++){let near=false;for(let dy=-1;dy<=1&&!near;dy++)for(let dx=-1;dx<=1;dx++){const q=(y+dy)*W+x+dx;if(q>=0&&q<W*SC.H&&ids.has(SC.lab[q])){near=true;break}}if(near)A[y*W+x]=smooth(SC.D[y*W+x],.12,.42)}
-    const g=alphaToGlyph(A,W,SC.H,bx,c.pxU,c.base);(p.glyphs[c.ch]=p.glyphs[c.ch]||[]).push(g);got.add(c.ch)}
-  await prepProfile(p);refreshProfiles();onGlyphs();toast(`${L.length} letras guardadas en ${p.name}`);await dbSaveProfile(p,[...got])});
+  $('#scWork').classList.remove('hide');await tick();scRun();scStart();if(Math.abs(ang)>.3)toast('Foto enderezada '+ang.toFixed(1).replace('.',',')+'°')});
+$('#scT').addEventListener('change',()=>{if(SC.D){scRun();if(SC.sel)scSelect(SC.sel.box,SC.sel.comp)}});
+/* ---- recorte de la letra elegida ---- */
+function scSelect(box,comp){const W=SC.W,H=SC.H;box={x0:clamp(Math.round(box.x0),0,W-1),y0:clamp(Math.round(box.y0),0,H-1),x1:clamp(Math.round(box.x1),0,W-1),y1:clamp(Math.round(box.y1),0,H-1)};if(box.x1-box.x0<3||box.y1-box.y0<3)return;
+  const pad=comp?3:0,ox=Math.max(0,box.x0-pad),oy=Math.max(0,box.y0-pad),cw=Math.min(W-1,box.x1+pad)-ox+1,chh=Math.min(H-1,box.y1+pad)-oy+1,A=new Float32Array(cw*chh),t=+$('#scT').value,ids=comp&&new Set(comp.ids);
+  for(let y=0;y<chh;y++)for(let x=0;x<cw;x++){const gi=(y+oy)*W+x+ox;if(ids){let near=false;for(let dy=-1;dy<=1&&!near;dy++)for(let dx=-1;dx<=1;dx++){const q=gi+dy*W+dx;if(q>=0&&q<W*H&&ids.has(SC.lab[q])){near=true;break}}if(!near)continue}const a=smooth(SC.D[gi],t*.45,t*1.75);A[y*cw+x]=SC.kill&&SC.kill[gi]&&a<.65?0:a}
+  if(!ids){/* quitar trocitos de letras vecinas que entran por los bordes del recuadro */
+    const bin=new Uint8Array(cw*chh);for(let i=0;i<A.length;i++)bin[i]=A[i]>.35;const{lab:L2,comps:C2}=components(bin,cw,chh),tot=C2.reduce((s,q)=>s+q.a,0),drop=new Set();
+    const big=C2.reduce((m,q)=>Math.max(m,q.a),0);for(const q of C2){const edge=q.x0<=0||q.y0<=0||q.x1>=cw-1||q.y1>=chh-1;if(q.a<Math.max(3,tot*.02)||(edge&&q.a<big*.5))drop.add(q.id)}
+    if(drop.size)for(let i=0;i<A.length;i++){if(drop.has(L2[i]))A[i]=0;else if(!L2[i]&&A[i]>0){const y=(i/cw)|0,x=i%cw;let keep=false;for(let dy=-1;dy<=1&&!keep;dy++)for(let dx=-1;dx<=1;dx++){const yy=y+dy,xx=x+dx;if(yy<0||xx<0||yy>=chh||xx>=cw)continue;const l=L2[yy*cw+xx];if(l&&!drop.has(l)){keep=true;break}}if(!keep)A[i]=0}}}
+  let X0=cw,X1=-1,Y0=chh,Y1=-1;for(let y=0;y<chh;y++)for(let x=0;x<cw;x++)if(A[y*cw+x]>.05){if(x<X0)X0=x;if(x>X1)X1=x;if(y<Y0)Y0=y;if(y>Y1)Y1=y}
+  if(X1<0){toast('Ahí no hay tinta: prueba a subir la sensibilidad.');return}
+  /* renglón: se toma de las letras detectadas más cercanas en esa misma línea */
+  /* renglón: donde apoyan la mayoría de las letras vecinas de esa misma línea */
+  const cx=ox+(X0+X1)/2,cy=oy+(Y0+Y1)/2,hs=(SC.comps||[]).map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),mh=hs[hs.length>>1]||(Y1-Y0+1);
+  const nb=(SC.comps||[]).filter(c=>{const h=c.y1-c.y0+1;return h>=mh*.45&&Math.abs((c.y0+c.y1)/2-cy)<mh*.9&&Math.abs((c.x0+c.x1)/2-cx)<mh*10});
+  let base=oy+Y1,xhp=mh*.62;
+  if(nb.length>=3){const bots=nb.map(c=>c.y1);let bv=bots[0],bn=0;for(const v of bots){const n=bots.filter(w=>Math.abs(w-v)<=mh*.14).length;if(n>bn){bn=n;bv=v}}const near=bots.filter(w=>Math.abs(w-bv)<=mh*.14);base=near.reduce((a,b)=>a+b,0)/near.length;
+    const xs=nb.filter(c=>Math.abs(c.y1-base)<=mh*.14).map(c=>c.y1-c.y0+1).sort((a,b)=>a-b);if(xs.length)xhp=xs[Math.floor(xs.length*.3)]}
+  else if(/* sin vecinas: se supone que la letra apoya en su parte de abajo */true){base=oy+Y1;xhp=Math.min(Y1-Y0+1,mh*.8)}
+  const pxU=Math.max(4,xhp/.45);xhp=pxU*.45;
+  SC.sel={box,comp,A,cw,ch:chh,ox,oy,tb:{x0:X0,y0:Y0,x1:X1,y1:Y1},base,xh:base-xhp};
+  $('#scPanel').classList.remove('hide');scPrev();scDraw();const inp=$('#scCh');inp.value='';
+  if(matchMedia('(pointer:fine)').matches)inp.focus({preventScroll:true});if(innerWidth>860)$('#scPanel').scrollIntoView({block:'nearest',behavior:'smooth'})}
+/* vista previa con las dos guías que se pueden arrastrar */
+const scPv=$('#scPrev');let scPk=null;
+function scPrevT(){const S2=SC.sel,{tb}=S2,pxU=S2.base-S2.xh,top=Math.min(tb.y0,S2.xh-S2.oy-pxU*.5),bot=Math.max(tb.y1,S2.base-S2.oy+pxU*.25),w=Math.max(tb.x1-tb.x0+1,pxU*.6),h=bot-top+1,k=Math.min(220/w,200/h),ox=120-(tb.x0+tb.x1)/2*k,oy=120-(top+bot)/2*k;return{k,ox,oy}}
+function scPrev(){const S2=SC.sel;if(!S2)return;const dpr=devicePixelRatio||1;scPv.width=240*dpr;scPv.height=240*dpr;const x=scPv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,240,240);
+  const T=scPrevT(),c=document.createElement('canvas');c.width=S2.cw;c.height=S2.ch;const cx=c.getContext('2d'),id=cx.createImageData(S2.cw,S2.ch);for(let i=0;i<S2.A.length;i++){id.data[i*4]=20;id.data[i*4+1]=40;id.data[i*4+2]=130;id.data[i*4+3]=S2.A[i]*255}cx.putImageData(id,0,0);
+  x.imageSmoothingQuality='high';x.drawImage(c,T.ox,T.oy,S2.cw*T.k,S2.ch*T.k);
+  const yb=T.oy+(S2.base-S2.oy)*T.k,yx=T.oy+(S2.xh-S2.oy)*T.k;x.lineWidth=2;x.strokeStyle='#1f6fe0';x.beginPath();x.moveTo(0,yb);x.lineTo(240,yb);x.stroke();x.setLineDash([6,5]);x.strokeStyle='#8aa0c8';x.beginPath();x.moveTo(0,yx);x.lineTo(240,yx);x.stroke();x.setLineDash([])}
+scPv.addEventListener('pointerdown',e=>{if(!SC.sel)return;const r=scPv.getBoundingClientRect(),y=(e.clientY-r.top)*240/r.height,T=scPrevT(),yb=T.oy+(SC.sel.base-SC.sel.oy)*T.k,yx=T.oy+(SC.sel.xh-SC.sel.oy)*T.k;scPk={w:Math.abs(y-yb)<=Math.abs(y-yx)?'base':'xh',T};try{scPv.setPointerCapture(e.pointerId)}catch(_){}});
+scPv.addEventListener('pointermove',e=>{if(!scPk)return;const r=scPv.getBoundingClientRect(),y=(e.clientY-r.top)*240/r.height,v=SC.sel.oy+(y-scPk.T.oy)/scPk.T.k;if(scPk.w==='base')SC.sel.base=Math.max(v,SC.sel.xh+3);else SC.sel.xh=Math.min(v,SC.sel.base-3);scPrev()});
+scPv.addEventListener('pointerup',()=>scPk=null);scPv.addEventListener('pointercancel',()=>scPk=null);
+async function scSave(){const S2=SC.sel;if(!S2)return;const ch=[...$('#scCh').value.trim()][0];if(!ch){toast('Escribe qué letra es.');$('#scCh').focus();return}
+  const p=await ensureProfile();/* misma escala que las letras que ya tienes (altura de las minúsculas) */
+  let tg=.45;{const hs=[];for(const c of 'acemnorsuvwxz')for(const q of p.glyphs[c]||[]){const e=gExt(q);if(e)hs.push(e[1]-e[0])}if(hs.length>=3){hs.sort((a,b)=>a-b);tg=clamp(hs[hs.length>>1],.2,.6)}}
+  const pxU=(S2.base-S2.xh)/tg,g=alphaToGlyph(S2.A,S2.cw,S2.ch,S2.tb,pxU,S2.base-S2.oy);(p.glyphs[ch]=p.glyphs[ch]||[]).push(g);
+  SC.saved.push({ch,g,pid:p.id,b:{x0:S2.ox+S2.tb.x0,y0:S2.oy+S2.tb.y0,x1:S2.ox+S2.tb.x1,y1:S2.oy+S2.tb.y1}});SC.sel=null;$('#scPanel').classList.add('hide');scDraw();scInfo();
+  await prepProfile(p);refreshProfiles();onGlyphs();toast(`«${ch}» guardada en ${p.name}`);await dbSaveProfile(p,[ch])}
+$('#scOk').onclick=scSave;$('#scCh').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();scSave()}});
+$('#scCancel').onclick=()=>{SC.sel=null;$('#scPanel').classList.add('hide');scDraw()};
+$('#scUndo').onclick=async()=>{const q=SC.saved.pop();if(!q)return;const p=S.profiles.find(p=>p.id===q.pid);if(p&&p.glyphs[q.ch]){const v=p.glyphs[q.ch],i=v.lastIndexOf(q.g);if(i>=0)v.splice(i,1);if(!v.length)delete p.glyphs[q.ch];await prepProfile(p);refreshProfiles();onGlyphs();await dbSaveProfile(p,[q.ch])}scDraw();scInfo();toast(`«${q.ch}» quitada`)};
 
 /* ================= FOTO FINAL ================= */
 const P={seed:S.opts.fSeed||5,view:'res',tok:0};

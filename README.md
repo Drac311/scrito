@@ -7,7 +7,7 @@ Reescribe con tu propia letra el texto de fotos de hojas ya escritas. Es una sol
 **Mi letra**: digitaliza tu letra de tres formas.
 - Dibujando cada carácter en la pantalla (se guarda como trazo vectorial).
 - Con una plantilla A4 imprimible: la rellenas, le haces una foto y se detectan las 4 marcas de las esquinas.
-- Escaneando apuntes que ya tengas: escribes lo que pone en la foto, línea por línea, y la app localiza cada letra guiándose por ese texto. Funciona con letra fea, torcida, pegada o con trazos rotos: separa letras unidas por los puntos con menos tinta, une trozos rotos, usa la altura de cada letra (b, d, l, t suben; g, p, y bajan) y el tamaño esperado de cada una. Las dudosas salen en naranja y no se guardan hasta que las confirmes. La foto se endereza sola.
+- Escaneando apuntes que ya tengas: subes la foto, tocas una letra (o arrastras un recuadro alrededor), dices cuál es y se guarda. Así con todas las que quieras. Con dos dedos se hace zoom y se mueve la foto; en la vista previa se pueden ajustar la línea donde apoya la letra y la altura de las minúsculas. «Deshacer la última» quita la última guardada.
 - **Ordenar mi letra**: iguala tamaños y apoya todas las letras en el renglón (con opción de deshacer).
 - La plantilla ajusta el umbral a cada casilla, así que también capta bolígrafo flojo o lápiz.
 
