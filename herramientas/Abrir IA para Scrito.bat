@@ -73,13 +73,7 @@ echo  Buscando modelos en tu PC...
 set /a n=0
 set /a nO=0
 if defined HAS_OLLAMA (
-  for /f "skip=1 tokens=1,3,4" %%a in ('ollama list 2^>nul') do (
-    set /a n+=1
-    set /a nO+=1
-    set "k!n!=ollama"
-    set "m!n!=%%a"
-    set "d!n!=%%a   [Ollama, %%b %%c]"
-  )
+  for /f "skip=1 tokens=1,3,4" %%a in ('ollama list 2^>nul') do call :addOllama "%%a" "%%b %%c"
 )
 
 rem Carpetas donde se suelen guardar los .gguf
@@ -104,23 +98,7 @@ for /l %%r in (1,1,17) do (
   set "root=!R%%r!"
   if defined root if exist "!root!\" (
     pushd "!root!"
-    for /r %%f in (*.gguf) do (
-      set "fn=%%~nf"
-      set "skip="
-      if /i "!fn:~0,6!"=="mmproj" set "skip=1"
-      if /i "!fn:~0,10!"=="ggml-vocab" set "skip=1"
-      if not defined skip for /l %%j in (1,1,!n!) do if /i "!m%%j!"=="%%~ff" set "skip=1"
-      if not defined skip (
-        set /a n+=1
-        set "k!n!=gguf"
-        set "m!n!=%%~ff"
-        set "sz=000000%%~zf"
-        set "mb=!sz:~0,-6!"
-        for /f "tokens=* delims=0" %%z in ("!mb!") do set "mb=%%z"
-        if not defined mb set "mb=0"
-        set "d!n!=%%~nxf   [llama.cpp, !mb! MB]"
-      )
-    )
+    for /r %%f in (*.gguf) do call :addGguf "%%~ff" "%%~nf" "%%~dpf" "%%~zf"
     popd
   )
 )
@@ -145,7 +123,7 @@ echo  Modelos disponibles:
 echo.
 for /l %%i in (1,1,!n!) do echo    %%i. !d%%i!
 echo.
-echo  Para leer fotos y PDF escaneados usa uno que vea imagenes ^(qwen2.5vl, gemma3, llava...^).
+echo 
 echo  Si falta alguno de tus .gguf, escribe  C  para indicar otra carpeta.
 echo.
 set "SEL="
@@ -374,4 +352,70 @@ setlocal DisableDelayedExpansion
 >> "%POL%" echo           headers:
 >> "%POL%" echo             access-control-allow-origin: "*"
 endlocal
+exit /b 0
+
+
+rem =====================================================================
+rem  Anadir un modelo de Ollama a la lista (y ver si entiende imagenes)
+:addOllama
+set /a n+=1
+set /a nO+=1
+set "k!n!=ollama"
+set "m!n!=%~1"
+set "vis="
+ollama show "%~1" 2>nul | findstr /i /c:"vision" >nul && set "vis=, ve imagenes"
+set "d!n!=%~1   [Ollama, %~2!vis!]"
+exit /b 0
+
+rem  Anadir un .gguf: junta los modelos partidos en varios archivos,
+rem  quita repetidos y lo que no es un modelo de texto (imagen, video, codificadores...)
+:addGguf
+set "fp=%~1"
+set "fn=%~2"
+set "fd=%~3"
+if /i "!fn:~0,6!"=="mmproj" exit /b 0
+if /i "!fn:~0,10!"=="ggml-vocab" exit /b 0
+echo !fn!| findstr /i "flux chroma z_image sdxl sd3 sd_ stable-diffusion vae clip t5xxl umt5 unet lora controlnet wan2 hunyuan ltxv qwen-image" >nul && exit /b 0
+set "base=!fn!"
+set "parts="
+set "tail=!fn:~-15!"
+if "!tail:~0,1!"=="-" if "!tail:~6,4!"=="-of-" (
+  if not "!tail:~1,5!"=="00001" exit /b 0
+  set "base=!fn:~0,-15!"
+  set "parts=!tail:~10,5!"
+)
+set /a tot=0
+if defined parts (
+  for %%s in ("!fd!!base!-?????-of-!parts!.gguf") do (
+    call :mbOf "%%~zs"
+    set /a tot+=mbv
+  )
+  set /a np=1!parts!-100000
+) else (
+  call :mbOf "%~4"
+  set /a tot=mbv
+)
+rem repetido (mismo nombre y tamano en otra carpeta)?
+set "key=!base!*!tot!"
+for /l %%j in (1,1,!n!) do if /i "!key%%j!"=="!key!" exit /b 0
+set "vis="
+if exist "!fd!*mmproj*.gguf" set "vis=, ve imagenes"
+set /a g10=tot*10/1024
+set /a gi=g10/10
+set /a gd=g10%%10
+set /a n+=1
+set "k!n!=gguf"
+set "m!n!=!fp!"
+set "key!n!=!key!"
+if defined parts (set "d!n!=!base!  (!np! partes)   [llama.cpp, !gi!,!gd! GB!vis!]") else (set "d!n!=!base!   [llama.cpp, !gi!,!gd! GB!vis!]")
+exit /b 0
+
+rem  Tamano en MB de un archivo (sin pasarse de los numeros de 32 bits)
+:mbOf
+set "sz=000000%~1"
+set "mbv=!sz:~0,-6!"
+for /f "tokens=* delims=0" %%z in ("!mbv!") do set "mbv=%%z"
+if not defined mbv set "mbv=0"
+set "mbv=!mbv:~-9!"
+set /a mbv=mbv*1000/1048
 exit /b 0
