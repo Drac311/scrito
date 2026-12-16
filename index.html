@@ -112,7 +112,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
 .drop{border:2px dashed var(--line);border-radius:14px;padding:28px 16px;text-align:center;display:grid;gap:8px;justify-items:center;background:var(--card)}
 .drop b{font-size:18px}
 .sw{display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid var(--line);vertical-align:middle}
-.fright{order:0}@media(max-width:860px){.fright{order:-1}}
+.fright{order:0}@media(max-width:860px){.fgrid{display:flex;flex-direction:column;gap:14px}.fgrid .fleft,.fgrid .fright{display:contents}#fPhotos{order:1;margin-bottom:0!important}#fTextCard{order:2}#fSetCard{order:3}#fStageW{order:4}.fgrid .card{margin:0}}
 .done{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:color-mix(in srgb,var(--ok) 14%,var(--card));border:1px solid var(--ok);border-radius:12px;padding:10px 12px;margin-top:6px}
 .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .th{position:relative}
@@ -126,9 +126,9 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
 <section data-view="foto">
   <p class="lead">Foto: cambia lo escrito en tu hoja</p>
   <p class="sub">Sube fotos de tu hoja, escribe el texto y pulsa Generar. Se escribe con tu letra sobre los renglones de la foto.</p>
-  <div class="grid2">
-    <div>
-      <div class="card">
+  <div class="grid2 fgrid">
+    <div class="fleft">
+      <div class="card" id="fTextCard">
         <h3>Nuevo texto</h3>
         <div class="docbar"><input type="text" id="fName" aria-label="Nombre del texto" placeholder="Sin título"><span class="st" id="fSt">Guardado</span><button class="btn sm" id="fNew">Nuevo</button><button class="btn sm" data-go="guardados">Mis textos</button></div>
         <label class="f"><b>Letra</b><select id="fProf"></select></label>
@@ -136,7 +136,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
         <textarea id="fText" style="min-height:150px" aria-label="Texto nuevo para la foto"></textarea>
         <div class="row"><label class="btn sm" style="display:inline-flex;align-items:center">Importar PDF o Word<input type="file" id="fImpTxt" accept=".pdf,.docx,.txt,.md,text/plain" hidden></label><span class="note" id="fOver"></span></div>
       </div>
-      <div class="card">
+      <div class="card" id="fSetCard">
         <h3>Ajustes</h3>
         <div class="two">
           <label class="f"><b>Tamaño</b><input type="range" id="fSize" min=".35" max="1" step=".01" value=".82"></label>
@@ -190,23 +190,23 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
       </div>
     </div>
     <div class="fright">
-      <div class="card" style="margin-bottom:14px">
+      <div class="card" id="fPhotos" style="margin-bottom:14px">
         <h3>Tus fotos</h3>
         <label class="drop" id="fDrop"><b>Añadir fotos de la hoja</b><span class="note">Puedes subir varias. Al generar se elige una al azar y, si el texto no cabe, sigue en otra distinta.</span><input type="file" id="fFile" accept="image/*" multiple hidden><span class="btn pri">Elegir fotos</span></label>
         <div class="thumbs" id="fThumbs"></div>
-        <div class="row" style="margin-top:12px">
-          <button class="btn hl" id="fGen" disabled>Generar resultado</button>
-          <label class="chk"><input type="checkbox" id="fRandom" checked> Elegir la foto al azar</label>
-        </div>
-        <p class="note" id="fPick"></p>
-        <div class="done hide" id="fDone"><b>¡Listo! Tu hoja está generada.</b><button class="btn pri" id="fJpg2" type="button">Descargar JPG</button></div>
         <ol class="steps" style="margin-top:8px">
           <li>Sube una o varias fotos. Da igual si la hoja está algo torcida: se endereza sola.</li>
           <li>Toca una miniatura para revisarla: esquinas, borrado y pincel se guardan por foto.</li>
           <li>Escribe el texto nuevo y pulsa Generar resultado.</li>
         </ol>
       </div>
-      <div class="stagew">
+      <div class="stagew hide" id="fStageW">
+        <div class="row">
+          <button class="btn hl" id="fGen" disabled>Generar resultado</button>
+          <label class="chk"><input type="checkbox" id="fRandom" checked> Elegir la foto al azar</label>
+        </div>
+        <p class="note" id="fPick"></p>
+        <div class="done hide" id="fDone"><b>¡Listo! Tu hoja está generada.</b><button class="btn pri" id="fJpg2" type="button">Descargar JPG</button></div>
         <div class="row">
           <div class="seg" id="fTool"><button data-v="quad">Esquinas</button><button data-v="erase">Pincel borrar</button><button data-v="protect">Pincel proteger</button></div>
           <div class="seg" id="fView"><button data-v="orig">Original</button><button data-v="erased">Borrado</button><button data-v="res">Resultado</button></div>
@@ -769,26 +769,12 @@ function drawPage(ctx,pg,o,penU){
   ctx.globalAlpha=1}
 
 /* ================= papel ================= */
-let noiseC=null;
-function noise(){if(noiseC)return noiseC;noiseC=document.createElement('canvas');noiseC.width=noiseC.height=256;const x=noiseC.getContext('2d'),id=x.createImageData(256,256),r=mulberry(7);for(let i=0;i<256*256;i++){const v=r();id.data[i*4]=110;id.data[i*4+1]=80;id.data[i*4+2]=40;id.data[i*4+3]=v*26}x.putImageData(id,0,0);return noiseC}
-function pageGeo(o){const sp=o.sp,W=210,H=297;let top=o.paper==='lined'?26:20;if(o.paper==='grid'){const c=sp/2;top=Math.ceil(20/c)*c}
-  const left=o.paper==='lined'?Math.max(o.mar,26):o.mar,right=W-14,n=Math.floor((H-16-top)/sp)+1;
-  return{U:sp*o.size,lh:sp,top,left,right,n,lineAt:(p,i)=>i<n?{y:top+i*sp,x0:left,x1:right}:null}}
-function drawPaper(ctx,o,geo,k,Wp,Hp){
-  const P=o.paper;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=P==='parch'?'#ead9b2':'#fdfdfb';ctx.fillRect(0,0,Wp,Hp);
-  if(P==='parch'){const r=mulberry(11);for(let i=0;i<70;i++){const x=r()*Wp,y=r()*Hp,rad=(.05+r()*.25)*Wp,g=ctx.createRadialGradient(x,y,0,x,y,rad);const a=r()*.08;g.addColorStop(0,`rgba(${150+r()*40|0},${100+r()*30|0},40,${a})`);g.addColorStop(1,'rgba(150,100,40,0)');ctx.fillStyle=g;ctx.fillRect(0,0,Wp,Hp)}
-    ctx.fillStyle=ctx.createPattern(noise(),'repeat');ctx.fillRect(0,0,Wp,Hp);const v=ctx.createRadialGradient(Wp/2,Hp/2,Wp*.35,Wp/2,Hp/2,Wp*.85);v.addColorStop(0,'rgba(90,55,20,0)');v.addColorStop(1,'rgba(90,55,20,.38)');ctx.fillStyle=v;ctx.fillRect(0,0,Wp,Hp)}
-  ctx.restore();ctx.save();ctx.setTransform(k,0,0,k,0,0);
-  if(P==='lined'){ctx.strokeStyle='#9fc0e6';ctx.lineWidth=.22;for(let y=geo.top-geo.lh*1;y<297;y+=geo.lh){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(210,y);ctx.stroke()}ctx.strokeStyle='#e58b8b';ctx.lineWidth=.3;ctx.beginPath();ctx.moveTo(geo.left-4,0);ctx.lineTo(geo.left-4,297);ctx.stroke()}
-  if(P==='grid'){const c=o.sp/2;ctx.strokeStyle='#b6d0ec';ctx.lineWidth=.16;for(let y=geo.top%c;y<297;y+=c){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(210,y);ctx.stroke()}for(let x=(210%c)/2;x<210;x+=c){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,297);ctx.stroke()}}
-  ctx.restore()}
-function renderPageCanvas(c,pg,o,geo,pxmm){const Wp=Math.round(210*pxmm),Hp=Math.round(297*pxmm);c.width=Wp;c.height=Hp;const ctx=c.getContext('2d');drawPaper(ctx,o,geo,pxmm,Wp,Hp);ctx.setTransform(pxmm,0,0,pxmm,0,0);drawPage(ctx,pg,o,o.pen);ctx.setTransform(1,0,0,1,0,0)}
 
 /* ================= perfiles UI ================= */
 function curProf(sel){const id=$(sel).value;return S.profiles.find(p=>p.id===id)||DEMO}
 function refreshProfiles(){
   const cur=S.opts.pid||(S.profiles[1]&&S.profiles[1].id)||'demo';
-  for(const sel of['#fProf','#lProf']){const el=$(sel),v=el.value||cur;el.innerHTML=S.profiles.filter(p=>sel!=='#lProf'||!p.builtin).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.temp?' (sin guardar)':''} · ${p.builtin?'tipografía':Object.keys(p.glyphs).length+' car.'}</option>`).join('');if([...el.options].some(o=>o.value===v))el.value=v;else if(el.options.length)el.value=el.options[0].value}
+  for(const sel of['#fProf','#lProf']){const el=$(sel),v=el.value||cur;el.innerHTML=S.profiles.filter(p=>sel!=='#lProf'||!p.builtin).map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.temp?' (sin guardar)':''} · ${p.builtin?'tipografía':Object.keys(p.glyphs).length+' car.'}</option>`).join('')||(sel==='#lProf'?'<option value="">Ninguna todavía: dibuja o sube una plantilla</option>':'');if([...el.options].some(o=>o.value===v))el.value=v;else if(el.options.length)el.value=el.options[0].value}
   renderLetra()}
 function setPid(id){S.opts.pid=id;saveOpts();for(const s of['#fProf','#lProf']){const el=$(s);if([...el.options].some(o=>o.value===id))el.value=id}}
 ['#fProf','#lProf'].forEach(s=>$(s).addEventListener('change',e=>{setPid(e.target.value);renderLetra();photoText();touch()}));
@@ -1100,7 +1086,7 @@ function storeCur(){const it=PH.cur;if(!it||!P.W||!fst.pts)return;it.pts=fst.pts
 /* miniaturas pequeñas: se crean una vez y no se vuelven a decodificar las fotos enteras */
 async function thumbOf(p,img){if(p.tu)return p.tu;try{const bm=await createImageBitmap(p.blob);const k=Math.min(1,200/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);bm.close&&bm.close();p.tu=await new Promise(r=>c.toBlob(b=>r(b?URL.createObjectURL(b):p.url),'image/jpeg',.8))}catch(e){p.tu=p.url}if(img)img.src=p.tu;return p.tu}
 let thumbKey='';
-function renderThumbs(){const el=$('#fThumbs'),key=PH.list.map(p=>p.id).join();
+function renderThumbs(){const el=$('#fThumbs'),key=PH.list.map(p=>p.id).join(),sw=$('#fStageW'),hid=sw.classList.contains('hide');sw.classList.toggle('hide',!PH.list.length);if(hid&&PH.list.length)requestAnimationFrame(()=>fst.draw());
   if(key!==thumbKey){thumbKey=key;el.innerHTML=PH.list.map((p,i)=>`<div class="th"><button data-sel="${i}" aria-label="Revisar foto ${i+1}"><img src="${p.tu?esc(p.tu):''}" alt=""></button><small></small><button class="x" data-rm="${i}" aria-label="Quitar foto ${i+1}">×</button></div>`).join('');PH.list.forEach((p,i)=>{if(!p.tu)thumbOf(p,el.children[i].querySelector('img'))})}
   PH.list.forEach((p,i)=>{const d=el.children[i];if(!d)return;d.classList.toggle('on',p===PH.cur);d.querySelector('small').textContent=`${i+1}${P.seq&&P.seq.length>1&&P.seq.includes(p.id)?' · hoja '+(P.seq.indexOf(p.id)+1):''}`});
   $('#fGen').disabled=!PH.list.length;$('#fRandom').closest('label').classList.toggle('hide',PH.list.length<2)}
@@ -1169,7 +1155,6 @@ function procGeom(){if(!P.src)return;const q=fst.pts,dist=(a,b)=>Math.hypot(a[0]
   for(let gy=0;gy<sh;gy++)for(let gx=0;gx<sw;gx++)if(samp((gx+.5)*sk,(gy+.5)*sk,tmp)){const dk=1-lum(tmp[0],tmp[1],tmp[2]);if(dk>.04)cells.push(gx,gy,Math.min(dk,.5))}
   P.ang=skewAngle(cells,sw,sh)*Math.PI/180;const NS=4,Cx=Wr/2,Cy=Hr/2;let ca,sa,rowS,colS,rsS,csS,sp0,pc,pl,runs,near;
   for(let pass=0;pass<3;pass++){ca=Math.cos(P.ang);sa=Math.sin(P.ang);P.rot={ca,sa,Cx,Cy};
-  const toR=(u,v)=>[Cx+(u-Cx)*ca-(v-Cy)*sa,Cy+(u-Cx)*sa+(v-Cy)*ca];
   /* 2. perfiles en el marco enderezado (u,v) */
   const prof=(n,m,along,t0,t1)=>{const out=new Float32Array(n*3),buf=[new Float32Array(m),new Float32Array(m),new Float32Array(m)];
     for(let a=0;a<n;a++){let k=0;for(let j=0;j<m;j++){const t=t0+(j+.5)/m*(t1-t0),uu=along?t*Wr:a+.5,vv=along?a+.5:t*Hr,rx=Cx+(uu-Cx)*ca-(vv-Cy)*sa,ry=Cy+(uu-Cx)*sa+(vv-Cy)*ca;if(!samp(rx,ry,tmp))continue;buf[0][k]=tmp[0];buf[1][k]=tmp[1];buf[2][k]=tmp[2];k++}
