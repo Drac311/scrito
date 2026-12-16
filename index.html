@@ -142,10 +142,10 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           <label class="f"><b>Clave (API Key)</b><input type="password" id="aiKey" placeholder="et_…" autocomplete="off" spellcheck="false"></label>
           <div class="two">
             <label class="f"><b>Modelo</b><input type="text" id="aiModel" list="aiModels" placeholder="qwen2.5vl:7b" autocomplete="off" spellcheck="false"><datalist id="aiModels"></datalist></label>
-            <label class="f"><b>Tipo</b><select id="aiType"><option value="ollama">Ollama</option><option value="openai">Compatible con OpenAI</option></select></label>
+            <label class="f"><b>Tipo</b><select id="aiType"><option value="ollama">Ollama</option><option value="openai">llama.cpp / compatible con OpenAI</option></select></label>
           </div>
           <div class="row"><button class="btn sm" id="aiTest">Probar conexión</button><span class="note" id="aiTestInfo"></span></div>
-          <p class="note">Para leer fotos y PDF escaneados el modelo tiene que ver imágenes (por ejemplo qwen2.5vl, gemma3 o llava). La clave solo se guarda en este navegador. Si usas Ollama, arráncalo con <code>OLLAMA_ORIGINS=*</code> para que acepte peticiones desde esta web.</p>
+          <p class="note">Para leer fotos y PDF escaneados el modelo tiene que ver imágenes (por ejemplo qwen2.5vl, gemma3 o llava). La clave solo se guarda en este navegador. Si usas Ollama, arráncalo con <code>OLLAMA_ORIGINS=*</code> para que acepte peticiones desde esta web. Con llama.cpp, elige el tipo «llama.cpp» y arranca <code>llama-server</code> con <code>--mmproj</code> para que vea imágenes. El archivo «Abrir IA para Scrito.bat» hace todo esto por ti en Windows.</p>
         </details>
       </div>
       <div class="card" id="fTextCard">
@@ -1448,7 +1448,7 @@ const inClaude=()=>/claude\.ai|claudeusercontent|anthropic/.test(location.hostna
 function aiErr(e,res){if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la API Key.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';return'La IA respondió con un error '+res.status+'.'}
   if(e&&e.name==='AbortError')return'Parado.';
   if(inClaude())return'Desde la app de claude.ai no se puede conectar con tu IA. Abre Scrito en drac311.github.io/scrito (tus letras y textos se pasan con la copia de seguridad, en Guardados).';
-  return'No se pudo conectar con tu IA. Comprueba la URL y la clave, que easytyga siga en marcha y, si usas Ollama, que esté arrancado con OLLAMA_ORIGINS=*.'}
+  return'No se pudo conectar con tu IA. Comprueba la URL y la clave, que easytyga siga en marcha y, si usas Ollama, que esté arrancado con OLLAMA_ORIGINS=* (o que llama-server esté en marcha).'}
 $('#aiTest').onclick=e=>withBusy(e.target,async()=>{aiCfgSave();const b=aiBase();if(!b){$('#aiTestInfo').textContent='Pon la URL.';return}let res;
   try{res=await fetch(b+($('#aiType').value==='ollama'?'/api/tags':'/v1/models'),{headers:aiHeaders()});if(!res.ok){$('#aiTestInfo').textContent=aiErr(null,res);return}
     const j=await res.json(),ms=(j.models||j.data||[]).map(m=>m.name||m.model||m.id).filter(Boolean);$('#aiModels').innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join('');
