@@ -351,15 +351,16 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
 Formato: (Etiqueta: texto). Se pueden anidar. Sin etiqueta = azul normal. Un paréntesis normal (así) se escribe tal cual.
 
 CÓMO DEBE SER EL TEXTO
-Tiene que parecer escrito a mano por una persona: frases naturales y directas, sin fórmulas repetidas, sin patrones ni relleno. Usa solo las etiquetas que hagan falta. No uses (Bold: ...) ni ** salvo que sea estrictamente necesario, y nunca guion doble (--) ni rayas (—). No hagas listas con guiones, viñetas o números salvo que la actividad lo pida explícitamente. Sin emojis.
+Tiene que parecer escrito a mano por una persona: frases naturales y directas, sin fórmulas repetidas, sin patrones ni relleno. No uses nada que no usarías de normal en un cuaderno: solo las etiquetas que hagan falta, nada de ** salvo que sea imprescindible, nunca guion doble (--) ni rayas (—) y sin emojis. No hagas listas con guiones, viñetas o números salvo que la actividad lo pida explícitamente.
+No copies los enunciados: pon solo el número del ejercicio con (Activity: ...) y escribe directamente la respuesta. El número del ejercicio sale en negro y la respuesta en azul.
 
 TEXTO
 (Title: X) título centrado · (Subtitle: X) subtítulo · (Center: X) / (Right: X) alinear
 (Color_Black: X) colores: Black, Blue, Red, Green, Purple, Orange, Pink, Gray, Brown o #C62828
-(Highlight: X) resaltar · (Underline: X) subrayar · (Bold: X) negrita · (Box: X) recuadro
+(Underline: X) subrayar · (Box: X) recuadro
 
 ACTIVIDADES
-(Activity: X) ejercicio numerado · (Blank) o (Blank: 15) hueco · (Check: X) / (Checked: X) casilla
+(Activity: respuesta) número del ejercicio en negro y la respuesta en azul · (Activity_5: ...) elige el número · (Blank) o (Blank: 15) hueco · (Check: X) / (Checked: X) casilla
 (Options: a | b | c) → a) b) c) · (Arrow) flecha
 
 MATES
@@ -373,12 +374,13 @@ SINTAXIS
 (Syntax_Brackets: ...) igual con corchetes · color de caja: [(Color_Red: SN): ...]
 
 EN ESPAÑOL
-Título, Subtítulo, Centro, Derecha, Color_Negro, Resaltar, Subrayar, Negrita, Recuadro, Actividad, Hueco, Casilla, Marcada, Opciones, Flecha, Mates, Fracción, Raíz, Cuenta, División, Sintaxis
-Atajos: # título · ## subtítulo · **color** · ==resaltado== · &gt; recuadro
+Título, Subtítulo, Centro, Derecha, Color_Negro, Subrayar, Recuadro, Actividad, Hueco, Casilla, Marcada, Opciones, Flecha, Mates, Fracción, Raíz, Cuenta, División, Sintaxis
+Atajos: # título · ## subtítulo · **color** · &gt; recuadro
 
 EJEMPLO
 (Title: Tema 5)
-(Activity: Calcula (Math: 1/2 + 1/4) = (Blank))
+(Activity_1: (Math: 1/2 + 1/4 = 3/4))
+(Activity_2: El sujeto es Ana y el predicado, canta.)
 (Syntax: [SN Sujeto: Ana] [SV Predicado: [NV: canta]].)
 
 Consejo: pega esta guía en un asistente de IA y pídele el texto con este formato.
@@ -577,7 +579,7 @@ const COLORS={black:'#1b1b1b',negro:'#1b1b1b',blue:'ink',azul:'ink',red:'#c62828
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const TAGRE=/^\(\s*([A-Za-zÀ-ÿ]+(?:_[#A-Za-z0-9À-ÿ]+)?)\s*:\s?/;
 const BLK={column:'col',columna:'col',cuenta:'col',operacion:'col',operation:'col',division:'div',divide:'div',title:'title',titulo:'title',subtitle:'sub',subtitulo:'sub',center:'center',centro:'center',centrar:'center',centrado:'center',centered:'center',right:'right',derecha:'right',box:'box',recuadro:'box',syntax:'syn',sintaxis:'syn',analisis:'syn',syntax_boxes:'syn',sintaxis_cajas:'syn',syntax_brackets:'synbr',syntax_lines:'synbr',sintaxis_corchetes:'synbr',sintaxis_lineas:'synbr'};
-const INL={math:'math',mates:'math',matematicas:'math',formula:'math',frac:'frac',fraccion:'frac',fraction:'frac',sqrt:'sqrt',raiz:'sqrt',root:'sqrt',highlight:'hl',resaltar:'hl',resaltado:'hl',underline:'ul',subrayar:'ul',subrayado:'ul',bold:'b',negrita:'b',check:'chk',casilla:'chk',checked:'chkon',marcada:'chkon',marcado:'chkon',options:'opt',opciones:'opt'};
+const INL={math:'math',mates:'math',matematicas:'math',formula:'math',frac:'frac',fraccion:'frac',fraction:'frac',sqrt:'sqrt',raiz:'sqrt',root:'sqrt',highlight:'plain',resaltar:'plain',resaltado:'plain',underline:'ul',subrayar:'ul',subrayado:'ul',bold:'plain',negrita:'plain',check:'chk',casilla:'chk',checked:'chkon',marcada:'chkon',marcado:'chkon',options:'opt',opciones:'opt'};
 function tagInfo(name){const n=norm(name);
   if(/^colou?r_/.test(n)){const c=n.slice(n.indexOf('_')+1).replace(/\s/g,''),hx=c.replace('#','');if(/^([0-9a-f]{6}|[0-9a-f]{3})$/.test(hx)&&!(c in COLORS))return{k:'col',v:'#'+hx};return c in COLORS?{k:'col',v:COLORS[c]}:null}
   const am=/^(activity|actividad|exercise|ejercicio)(?:_(\d+))?$/.exec(n);if(am)return{k:'blk',v:'act',num:am[2]?+am[2]:null};
@@ -596,7 +598,7 @@ function inl(s,st={}){const out=[];let buf='';const push=()=>{if(buf){out.push({
         else{if(t.k==='col')ns.col=t.v;else if(t.k==='hl')ns.hl=1;else if(t.k==='ul')ns.ul=1;else if(t.k==='b')ns.b=1;out.push(...inl(inner,ns))}
         i=j+1;continue}}}
     if(s.startsWith('**',i)){const j=s.indexOf('**',i+2);if(j>i+2){push();out.push(...inl(s.slice(i+2,j),{...st,col:'acc'}));i=j+2;continue}}
-    if(s.startsWith('==',i)){const j=s.indexOf('==',i+2);if(j>i+2){push();out.push(...inl(s.slice(i+2,j),{...st,hl:1}));i=j+2;continue}}
+    if(s.startsWith('==',i)){const j=s.indexOf('==',i+2);if(j>i+2){push();out.push(...inl(s.slice(i+2,j),st));i=j+2;continue}}
     buf+=s[i];i++}
   push();return out}
 /* análisis sintáctico: [Etiqueta: palabras [Sub: ...]] */
@@ -745,7 +747,7 @@ function layout(text,prof,geo,o){
     if(b.t==='title'){runs(b.runs,1.35,0,'ink',ulT?{tu:1}:null)}
     else if(b.t==='sub')runs(b.runs,1.15,0,'ink');
     else if(b.t==='p')runs(b.runs,1,0,'ink');
-    else if(b.t==='act'){const n=b.num??(actN+1);actN=n;const xs=x;place(word([...String(n)],1.05,{b:1},0,'ink'));const d={t:'circ',x0:xs,x1:x,y:Y(xs)+yoff,col:o.ink,U,sd:(r()*1e9)|0};page().decos.push(d);x+=U*.35;space(1);runs(b.runs,1,0,'ink')}
+    else if(b.t==='act'){const n=b.num??(actN+1);actN=n;const xs=x;place(word([...String(n)],1.05,{col:'#1b1b1b'},0,'ink'));const d={t:'circ',x0:xs,x1:x,y:Y(xs)+yoff,col:'#1b1b1b',U,sd:(r()*1e9)|0};page().decos.push(d);x+=U*.35;space(1);runs(b.runs,1,0,'ink')}
     else if(b.t==='syn'){synBlock(b);gap=true}
     else if(b.t==='col'){colBlock(b.src);gap=true}
     else if(b.t==='div'){divBlock(b.src);gap=true}
@@ -815,7 +817,7 @@ window.addEventListener('pagehide',()=>{if(D.cur&&D.cur.dirty)commitDoc()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b&&!b.closest('#gList'))go(b.dataset.go)});
 
 /* --- barra de formato --- */
-const FMT=[['Actividad','blk','Activity','Enunciado'],['Hueco','obj','Blank',''],['Casilla','inl','Check','opción'],['Sintaxis','tpl','Syntax',''],['Mates','inl','Math','3/4'],['Cuenta','blk','Column','345 + 128 = 473'],['Título','blk','Title','Título'],['Subtítulo','blk','Subtitle','Apartado'],['Centrar','blk','Center','texto centrado'],['Derecha','blk','Right','texto a la derecha'],['Resaltar','inl','Highlight','texto'],['Subrayar','inl','Underline','texto'],['Negrita','inl','Bold','texto'],['Recuadro','blk','Box','texto en recuadro']];
+const FMT=[['Actividad','blk','Activity','Enunciado'],['Hueco','obj','Blank',''],['Casilla','inl','Check','opción'],['Sintaxis','tpl','Syntax',''],['Mates','inl','Math','3/4'],['Cuenta','blk','Column','345 + 128 = 473'],['Título','blk','Title','Título'],['Subtítulo','blk','Subtitle','Apartado'],['Centrar','blk','Center','texto centrado'],['Derecha','blk','Right','texto a la derecha'],['Subrayar','inl','Underline','texto'],['Recuadro','blk','Box','texto en recuadro']];
 const SW=[['Negro','Black','#1b1b1b'],['Azul','Blue','#1c2f8f'],['Rojo','Red','#c62828'],['Verde','Green','#1b7f3b'],['Morado','Purple','#6a1b9a'],['Naranja','Orange','#e65100'],['Rosa','Pink','#d81b60'],['Gris','Gray','#5f6368']];
 for(const el of $$('.fmt'))el.innerHTML=FMT.map(f=>`<button type="button" data-k="${f[1]}" data-tag="${f[2]}" data-ph="${f[3]}">${f[0]}</button>`).join('')+SW.map(c=>`<button type="button" class="cl" data-k="inl" data-tag="Color_${c[1]}" data-ph="texto" title="Color ${c[0].toLowerCase()}" aria-label="Color ${c[0].toLowerCase()}"><i style="background:${c[2]}"></i></button>`).join('');
 $$('.fmt').forEach(el=>el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ta=$('#'+el.dataset.for),s=ta.selectionStart,en=ta.selectionEnd,v=ta.value,tag=b.dataset.tag;
@@ -1251,9 +1253,29 @@ function procGeom(){if(!P.src)return;const q=fst.pts,dist=(a,b)=>Math.hypot(a[0]
   rowS=[];colS=[];for(let k=0;k<NS;k++){rowS.push(prof(Hr,Math.min(72,Wr),true,k/NS,(k+1)/NS));colS.push(prof(Wr,Math.min(72,Hr),false,k/NS,(k+1)/NS))}
   P.row=prof(Hr,Math.min(180,Wr),true,0,1);P.col=prof(Wr,Math.min(180,Hr),false,0,1);
   pc=[0,1,2].map(c=>{const t=new Float32Array(Hr);for(let i=0;i<Hr;i++)t[i]=P.row[i*3+c];return median(t,Hr)});P.paper=pc;pl=lum(...pc);
-  let pkMin=.05;runs=(pr,n)=>{const R=[];let cur=null;for(let i=0;i<n;i++){const l=pl-lum(pr[i*3],pr[i*3+1],pr[i*3+2]);if(l>.028){if(!cur)cur={a:i,b:i,w:0,s:0,pk:0};cur.b=i;cur.w+=l;cur.s+=l*i;cur.pk=Math.max(cur.pk,l)}else if(cur){R.push(cur);cur=null}}if(cur)R.push(cur);return R.filter(r=>r.b-r.a<n*.02&&r.pk>=pkMin).map(r=>({a:r.a,b:r.b,c:r.s/r.w,pk:r.pk}))};
-  const strong=R=>{if(!R.length)return R;const p=R.map(r=>r.pk).sort((x1,x2)=>x1-x2),p90=p[Math.floor((p.length-1)*.9)];return R.filter(r=>r.pk>=Math.max(.05,p90*.38))};
-  P.rr=strong(runs(P.row,Hr));P.cr=strong(runs(P.col,Wr));pkMin=Math.max(.04,Math.min(...P.rr.map(r=>r.pk),.2)*.7);
+  /* oscuridad de cada fila respecto al papel de alrededor (quita sombras y degradados de luz) */
+  const dark=(pr,n)=>{const L=new Float32Array(n),d=new Float32Array(n);for(let i=0;i<n;i++)L[i]=lum(pr[i*3],pr[i*3+1],pr[i*3+2]);const w=Math.max(6,Math.round(n*.012)),mx=new Float32Array(n),bs=new Float32Array(n);
+    for(let i=0;i<n;i++){let m=0;for(let j=Math.max(0,i-w);j<=Math.min(n-1,i+w);j++)if(L[j]>m)m=L[j];mx[i]=m}
+    for(let i=0;i<n;i++){let s2=0,c=0;for(let j=Math.max(0,i-w);j<=Math.min(n-1,i+w);j++){s2+=mx[j];c++}bs[i]=s2/c}
+    for(let i=0;i<n;i++)d[i]=Math.max(0,bs[i]-L[i]);const srt=Float32Array.from(d).sort(),md=srt[n>>1],dev=Float32Array.from(d,v=>Math.abs(v-md)).sort();d.noise=Math.max(.002,1.4826*dev[n>>1]);d.base=md;return d};
+  let pkMin=.05,thrL=.028;runs=(pr,n,DD)=>{const R=[],D=DD||dark(pr,n),th=Math.max(D.base+3.5*D.noise,Math.min(thrL,D.base+6*D.noise));let cur=null;for(let i=0;i<n;i++){const l=D[i];if(l>th){if(!cur)cur={a:i,b:i,w:0,s:0,pk:0};cur.b=i;cur.w+=l;cur.s+=l*i;cur.pk=Math.max(cur.pk,l)}else if(cur){R.push(cur);cur=null}}if(cur)R.push(cur);return R.filter(r=>r.b-r.a<n*.02&&r.pk>=pkMin).map(r=>({a:r.a,b:r.b,c:r.s/r.w,pk:r.pk}))};
+  const strong=R=>{if(!R.length)return R;const p=R.map(r=>r.pk).sort((x1,x2)=>x1-x2),p90=p[Math.floor((p.length-1)*.9)];return R.filter(r=>r.pk>=p90*.38)};
+  /* los renglones son periódicos: se busca el paso y se completan los que se ven poco */
+  /* perfil de filas tolerante: las 4 franjas por separado, cada una con ±2 filas de margen (líneas finas que no caen justo en la misma fila) */
+  const rowD=(()=>{const n=Hr,F=dark(P.row,n),acc=new Float32Array(n),Ds=rowS.map(p=>dark(p,n));for(let i=0;i<n;i++){let s2=0;for(const D of Ds){let m=0;for(let j=Math.max(0,i-2);j<=Math.min(n-1,i+2);j++)if(D[j]>m)m=D[j];s2+=m}acc[i]=Math.max(F[i],s2/Ds.length)}
+    const srt=Float32Array.from(acc).sort(),md=srt[n>>1],dev=Float32Array.from(acc,v=>Math.abs(v-md)).sort();acc.noise=Math.max(.002,1.4826*dev[n>>1]);acc.base=md;return acc})();
+  const comb=(R,pr,n)=>{if(R.length<4)return R;const cs=R.map(r=>r.c),gs=[];for(let i=1;i<cs.length;i++)gs.push(cs[i]-cs[i-1]);gs.sort((a,b)=>a-b);let T=gs[gs.length>>1];
+    {const near=gs.filter(g=>Math.abs(g-T)<T*.2);if(near.length<gs.length*.4)return R;T=near.reduce((a,b)=>a+b,0)/near.length}
+    const D=pr===P.row?rowD:dark(pr,n),out=[];let ph=0,wsum=0;for(const r of R){const k=Math.round(r.c/T),e=r.c-k*T;ph+=e*r.pk;wsum+=r.pk}ph/=wsum;
+    const on=R.filter(r=>Math.abs((r.c-ph)/T-Math.round((r.c-ph)/T))<.2),first=Math.min(...on.map(r=>r.c)),last=Math.max(...on.map(r=>r.c)),minPk=Math.min(...on.map(r=>r.pk));
+    /* ampliar hacia fuera mientras siga habiendo línea */
+    let lo=first,hi=last;for(;;){const y=lo-T;if(y<2)break;let bi=-1,bv=0;for(let i=Math.max(0,Math.round(y-T*.15));i<=Math.min(n-1,Math.round(y+T*.15));i++)if(D[i]>bv){bv=D[i];bi=i}if(bv>D.base+2.5*D.noise&&bv>minPk*.35)lo=bi;else break}
+    for(;;){const y=hi+T;if(y>n-3)break;let bi=-1,bv=0;for(let i=Math.max(0,Math.round(y-T*.15));i<=Math.min(n-1,Math.round(y+T*.15));i++)if(D[i]>bv){bv=D[i];bi=i}if(bv>D.base+2.5*D.noise&&bv>minPk*.35)hi=bi;else break}
+    for(let y=lo;y<=hi+T*.5;y+=T){const m=on.find(r=>Math.abs(r.c-y)<T*.22);if(m){out.push(m);y=m.c;continue}
+      let bi=-1,bv=0;for(let i=Math.max(0,Math.round(y-T*.2));i<=Math.min(n-1,Math.round(y+T*.2));i++)if(D[i]>bv){bv=D[i];bi=i}
+      if(bi>=0&&bv>D.base+2*D.noise){out.push({a:bi-1,b:bi+1,c:bi,pk:bv});y=bi}}
+    return out};
+  P.rr=comb(strong(runs(P.row,Hr,rowD)),P.row,Hr);P.cr=strong(runs(P.col,Wr));pkMin=Math.min(...P.rr.map(r=>r.pk),.2)*.6;thrL=Math.max(.004,pkMin*.8);
   sp0=P.rr.length>=2?(P.rr[P.rr.length-1].c-P.rr[0].c)/(P.rr.length-1):Hr*.05;
   rsS=rowS.map(p=>runs(p,Hr));csS=colS.map(p=>runs(p,Wr));
   near=(R,c,tol)=>{let b2=null,bd=tol;for(const q2 of R){const dd=Math.abs(q2.c-c);if(dd<bd){bd=dd;b2=q2}}return b2};
@@ -1369,7 +1391,7 @@ async function photoText1(){if(!P.erased)return;if(P.batch){P.again=true;return}
   $('#fOver').textContent=res.over?`No caben ${res.over} caracteres: ${more}.`:seq.length>1?`El texto ocupa ${seq.length} hojas (una foto distinta en cada una).`:'';
   const rc=pageCanvas(ci);P.rc=rc;if(!P.ec)P.ec=document.createElement('canvas');P.ec.width=P.W;P.ec.height=P.H;P.ec.getContext('2d').putImageData(P.erased,0,0);
   renderThumbs();pagesNav();
-  const deg=P.ang*180/Math.PI;$('#fInfo').textContent=`${P.rr.length>=3?P.rr.length+' renglones detectados':'Sin renglones: se usa el interlineado manual'} · ${P.lines.length} para escribir${Math.abs(deg)>=.3?` · inclinación corregida ${deg.toFixed(1).replace('.',',')}°`:''} · ${P.W}×${P.H}px`;showPhoto();
+  const deg=P.ang*180/Math.PI;$('#fInfo').textContent=`${P.rr.length>=3?P.rr.length+' renglones detectados':'Sin renglones: se usa el interlineado manual'} · ${$('#fSkip').value==='2'?'uno sí, uno no: ':''}${P.lines.length} para escribir${Math.abs(deg)>=.3?` · inclinación corregida ${deg.toFixed(1).replace('.',',')}°`:''} · ${P.W}×${P.H}px`;showPhoto();
   if(P.again){P.again=false;photoTextQ()}}
 function pageCanvas(i){const O=P.out;if(!O||!O.snaps[i])return null;return O.cv[i]||(O.cv[i]=compose(O.snaps[i],O.res.pages[i],O.o))}
 function pagesNav(){const n=P.seq?P.seq.length:0,el=$('#fPages');el.classList.toggle('hide',n<2);if(n<2)return;const i=P.seq.indexOf(PH.cur&&PH.cur.id);$('#fPgL').textContent=`Hoja ${i+1} de ${n}`;$('#fPrev').disabled=i<=0;$('#fNext').disabled=i>=n-1}
@@ -1395,7 +1417,7 @@ $('#fPdf').onclick=e=>withBusy(e.target,async()=>{if(!P.rc)return;await loadScri
 $('#gCopy').onclick=()=>copyText($('#gTxt').textContent);
 const DEMO_TXT=`(Title: Lengua: la oración)
 (Right: (Color_Gray: 14 de diciembre))
-Una oración simple tiene (Highlight: sujeto) y (Highlight: predicado).
+Una oración simple tiene (Underline: sujeto) y (Underline: predicado).
 
 (Syntax: [SN Sujeto: [Det: El] [N: perro] [CN: de mi vecino]] [SV Predicado: [NV: come] [CD: huesos]].)
 
