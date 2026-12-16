@@ -181,12 +181,12 @@ if not defined LS (
 call :guardarCfg
 for %%f in ("!MODEL!") do (set "SHOWNAME=%%~nf" & set "MDIR=%%~dpf")
 
-rem --- proyector de vision (mmproj) junto al modelo, para que vea imagenes ---
+rem --- proyector de vision (mmproj): en la carpeta del modelo o en las de encima ---
 set "MMPROJ="
 set /a pk=0
-for %%g in ("!MDIR!*mmproj*.gguf") do (
+for %%u in ("!MDIR!." "!MDIR!.." "!MDIR!..\..") do if !pk!==0 for %%g in ("%%~fu\*mmproj*.gguf") do (
   set /a pk+=1
-  set "p!pk!=%%g"
+  set "p!pk!=%%~fg"
 )
 if !pk!==1 set "MMPROJ=!p1!"
 if !pk! gtr 1 (
@@ -194,8 +194,24 @@ if !pk! gtr 1 (
   echo  Hay varios archivos mmproj ^(para ver imagenes^):
   for /l %%i in (1,1,!pk!) do for %%g in ("!p%%i!") do echo    %%i. %%~nxg
   set "SELP="
-  set /p "SELP=  Elige uno: "
+  set /p "SELP=  Elige uno (Intro = el 1): "
+  if not defined SELP set "SELP=1"
   for %%i in (!SELP!) do if defined p%%i set "MMPROJ=!p%%i!"
+)
+rem --- si no esta, se busca en Hugging Face y se descarga (solo la parte de vision) ---
+if not defined MMPROJ (
+  echo.
+  echo  Este modelo no tiene a su lado la parte que le deja ver imagenes ^(mmproj^).
+  echo  La busco en Hugging Face y la descargo ^(suele ocupar 0,5-1,5 GB, solo la primera vez^)...
+  call :bajarMmproj ""
+)
+if not defined MMPROJ (
+  echo.
+  echo  No la he encontrado sola. Si sabes de que repositorio de Hugging Face es el modelo
+  echo  ^(por ejemplo unsloth/Qwen4-35B-A3B-GGUF^), pegalo aqui. Intro para seguir sin imagenes.
+  set "REPO="
+  set /p "REPO=  Repositorio: "
+  if defined REPO call :bajarMmproj "!REPO!"
 )
 set "VISION="
 if defined MMPROJ (
@@ -203,8 +219,7 @@ if defined MMPROJ (
   for %%g in ("!MMPROJ!") do echo  Vision activada con %%~nxg
 ) else (
   echo.
-  echo  Aviso: no hay archivo mmproj junto al modelo, asi que no podra ver fotos ni PDF escaneados.
-  echo  ^(Si el PDF tiene texto, si funciona.^)
+  echo  Aviso: sin mmproj no podra ver fotos ni PDF escaneados ^(los PDF con texto si funcionan^).
 )
 echo.
 echo  Arrancando llama-server con !SHOWNAME!...
@@ -400,6 +415,8 @@ set "key=!base!*!tot!"
 for /l %%j in (1,1,!n!) do if /i "!key%%j!"=="!key!" exit /b 0
 set "vis="
 if exist "!fd!*mmproj*.gguf" set "vis=, ve imagenes"
+if exist "!fd!..\*mmproj*.gguf" set "vis=, ve imagenes"
+if exist "!fd!..\..\*mmproj*.gguf" set "vis=, ve imagenes"
 set /a g10=tot*10/1024
 set /a gi=g10/10
 set /a gd=g10%%10
@@ -419,3 +436,37 @@ if not defined mbv set "mbv=0"
 set "mbv=!mbv:~-9!"
 set /a mbv=mbv*1000/1048
 exit /b 0
+
+rem  Busca el mmproj del modelo en Hugging Face y lo descarga junto al modelo
+:bajarMmproj
+set "REPO=%~1"
+set "BATF=%~f0"
+for /f "tokens=1,* delims==" %%a in ('powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(Get-Content -LiteralPath $env:BATF -Raw) -split ('#PS'+'-START#'); iex $s[1]"') do if "%%a"=="MMPROJ" set "MMPROJ=%%b"
+exit /b 0
+
+rem  (lo de abajo es PowerShell, lo usa :bajarMmproj; el .bat nunca llega aqui)
+#PS-START#
+$ErrorActionPreference = 'SilentlyContinue'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$d = $env:MDIR.TrimEnd('\')
+$cands = @()
+if ($env:REPO) { $cands += $env:REPO.Trim().Trim('/') -replace '^https?://huggingface\.co/','' }
+else {
+  $parts = $d.Split('\')
+  foreach ($p in $parts) { if ($p -like 'models--*') { $cands += ($p.Substring(8) -replace '--','/') } }
+  for ($i = $parts.Length - 1; $i -ge 1; $i--) { $cands += ($parts[$i-1] + '/' + $parts[$i]) }
+}
+$cands = $cands | Where-Object { $_ -match '^[\w.-]+/[\w.-]+$' } | Select-Object -Unique | Select-Object -First 10
+foreach ($c in $cands) {
+  try { $info = Invoke-RestMethod "https://huggingface.co/api/models/$c" -TimeoutSec 20 } catch { continue }
+  $mm = @($info.siblings.rfilename | Where-Object { $_ -match 'mmproj' -and $_ -match '\.gguf$' })
+  if ($mm.Count -eq 0) { continue }
+  $pick = $mm | Where-Object { $_ -match 'F16' -and $_ -notmatch 'BF16' } | Select-Object -First 1
+  if (-not $pick) { $pick = $mm | Where-Object { $_ -match 'BF16' } | Select-Object -First 1 }
+  if (-not $pick) { $pick = $mm[0] }
+  $out = Join-Path $d ([IO.Path]::GetFileName($pick))
+  [Console]::Error.WriteLine("  Descargando $pick de $c ...")
+  try { Invoke-WebRequest "https://huggingface.co/$c/resolve/main/$pick" -OutFile $out -UseBasicParsing } catch { [Console]::Error.WriteLine("  No se pudo descargar: $($_.Exception.Message)"); continue }
+  if ((Test-Path $out) -and ((Get-Item $out).Length -gt 1000000)) { Write-Output "MMPROJ=$out"; exit }
+}
