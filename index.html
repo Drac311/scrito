@@ -1479,7 +1479,7 @@ function aiClean(t){t=t.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/^```[a-
 async function aiCall(sys,user,imgs,onText){const d=await aiDetect();if(!$('#aiModel').value.trim())aiUseModels(d);const type=d.type,model=$('#aiModel').value.trim()||'local',b=aiBase();AI.ctl=new AbortController();let body,url;
   if(type==='ollama'){url=b+'/api/chat';body={model,stream:true,messages:[{role:'system',content:sys},{role:'user',content:user,...(imgs.length?{images:imgs}:{})}],options:{temperature:.3}}}
   else{url=b+'/v1/chat/completions';body={model,stream:true,temperature:.3,messages:[{role:'system',content:sys},{role:'user',content:[{type:'text',text:user},...imgs.map(d=>({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+d}}))]}]}}
-  const res=await fetch(url,{method:'POST',headers:aiHeaders(),body:JSON.stringify(body),signal:AI.ctl.signal});if(!res.ok){const err=new Error(aiErr(null,res));err.shown=1;throw err}
+  const res=await fetch(url,{method:'POST',headers:aiHeaders(),body:JSON.stringify(body),signal:AI.ctl.signal});if(!res.ok){let t='';try{t=await res.text()}catch(e){}const err=new Error(aiErr(null,res));err.shown=1;if(imgs.length&&/image|imagen|mmproj|vision|multimodal|multi-modal/i.test(t))err.noimg=1;throw err}
   const rd=res.body.getReader(),dec=new TextDecoder();let buf='',out='';
   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){let ln=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!ln)continue;if(ln.startsWith('data:'))ln=ln.slice(5).trim();if(ln==='[DONE]')continue;
       try{const j=JSON.parse(ln),d=type==='ollama'?(j.message&&j.message.content)||j.response||'':(j.choices&&j.choices[0]&&(j.choices[0].delta&&j.choices[0].delta.content||j.choices[0].message&&j.choices[0].message.content))||'';if(j.error){const err=new Error('La IA respondió: '+(j.error.message||j.error));err.shown=1;throw err}if(d){out+=d;onText(out)}}catch(e){if(e.shown)throw e}}}
@@ -1491,9 +1491,13 @@ $('#aiGo').onclick=async e=>{const btn=e.target;aiCfgSave();if(!aiBase()){$('#ai
   try{$('#aiInfo').textContent='Leyendo la tarea…';const{text,imgs}=await aiPrep();
     $('#aiInfo').textContent=`Tu IA está resolviendo la tarea (${imgs.length} ${imgs.length===1?'imagen':'imágenes'})…`;
     const user=`TAREA${text?`\n\nTexto extraído del PDF:\n${text.slice(0,12000)}`:''}\n\nResuélvela con el formato de Scrito.`;
-    const raw=await aiCall(aiPrompt(),user,imgs,t=>{out.textContent=t;out.scrollTop=out.scrollHeight});const res=aiClean(raw);
+    let raw,note='';try{raw=await aiCall(aiPrompt(),user,imgs,t=>{out.textContent=t;out.scrollTop=out.scrollHeight})}
+    catch(err){if(!err.noimg)throw err;
+      if(!text){const e2=new Error('Tu modelo se ha abierto sin la parte que le deja ver imágenes (el archivo mmproj). Cierra la IA y vuelve a abrir «Abrir IA para Scrito.bat»: ahora la busca y la descarga sola.');e2.shown=1;throw e2}
+      $('#aiInfo').textContent='Tu modelo no acepta imágenes ahora mismo: lo resuelvo solo con el texto del PDF…';note=' (solo con el texto del PDF: tu modelo se abrió sin la parte de visión)';raw=await aiCall(aiPrompt(),user,[],t=>{out.textContent=t;out.scrollTop=out.scrollHeight})}
+    const res=aiClean(raw);
     if(!res){$('#aiInfo').textContent='Tu IA no ha devuelto nada. Prueba otra vez o con otro modelo.';return}
-    out.textContent=res;await commitDoc();newDoc(res);$('#aiInfo').textContent='Resuelto. El texto está abajo, en «Nuevo texto», y ya se guarda en Mis textos.';
+    out.textContent=res;await commitDoc();newDoc(res);$('#aiInfo').textContent='Resuelto'+note+'. El texto está abajo, en «Nuevo texto», y ya se guarda en Mis textos.';
     if(PH.list.length){$('#fGen').click();$('#fStageW').scrollIntoView({behavior:'smooth',block:'start'})}else toast('Sube una foto de tu hoja para escribirlo con tu letra.')}
   catch(err){$('#aiInfo').textContent=err.shown?err.message:aiErr(err)}
   finally{btn.disabled=!AI.files.length;$('#aiStop').classList.add('hide');AI.ctl=null}};
