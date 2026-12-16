@@ -372,6 +372,15 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
   <pre class="gtxt" id="gTxt">GUÍA DE SCRITO
 Formato: (Etiqueta: texto). Se pueden anidar. Sin etiqueta = azul normal. Un paréntesis normal (así) se escribe tal cual.
 
+JERARQUÍA (de arriba abajo, cada cosa en su propia línea)
+1. (Title: Asignatura o tema): una sola vez, arriba del todo. Sale en negro y centrado.
+2. (Subtitle: Apartado): solo si la tarea tiene partes, por ejemplo «Página 45». Sale en negro.
+3. (Activity_N: respuesta): una línea por ejercicio, con N = el número del ejercicio en el libro o la ficha. El número sale en negro dentro de un círculo y la respuesta en azul. No repitas el número dentro de la respuesta.
+4. a) b) c): los apartados de un ejercicio van cada uno en su línea, justo debajo de su Activity, empezando por «a) ». La letra sale en negro y la respuesta en azul. Si el ejercicio es corto, todo va en la misma línea del Activity.
+5. Dentro de una respuesta se usan, solo si hacen falta: (Math: ...), (Blank), (Check: ...), (Underline: ...), (Box: ...), y en su propia línea (Syntax: ...), (Column: ...) o (Division: ...).
+Orden: Title, luego Subtitle (si hay), luego los Activity en el mismo orden que la tarea. Sin líneas en blanco entre ejercicios; deja una solo antes de cada Subtitle. Nada de texto suelto fuera de esta estructura salvo que el ejercicio pida redactar.
+Colores: títulos y números de ejercicio o apartado en negro; todo lo que responde el alumno en azul. No cambies colores salvo que el ejercicio lo pida.
+
 CÓMO DEBE SER EL TEXTO
 Tiene que parecer escrito a mano por una persona: frases naturales y directas, sin fórmulas repetidas, sin patrones ni relleno. No uses nada que no usarías de normal en un cuaderno: solo las etiquetas que hagan falta, nada de ** salvo que sea imprescindible, nunca guion doble (--) ni rayas (—) y sin emojis. No hagas listas con guiones, viñetas o números salvo que la actividad lo pida explícitamente.
 No copies los enunciados: pon solo el número del ejercicio con (Activity: ...) y escribe directamente la respuesta. El número del ejercicio sale en negro y la respuesta en azul.
@@ -400,9 +409,13 @@ Título, Subtítulo, Centro, Derecha, Color_Negro, Subrayar, Recuadro, Actividad
 Atajos: # título · ## subtítulo · **color** · &gt; recuadro
 
 EJEMPLO
-(Title: Tema 5)
+(Title: Matemáticas, tema 5)
+(Subtitle: Página 45)
 (Activity_1: (Math: 1/2 + 1/4 = 3/4))
-(Activity_2: El sujeto es Ana y el predicado, canta.)
+(Activity_2: Calcula:)
+a) (Math: 2/3 + 1/3 = 1)
+b) (Math: 5/6 - 1/6 = 4/6 = 2/3)
+(Activity_3: El sujeto es Ana y el predicado, canta.)
 (Syntax: [SN Sujeto: Ana] [SV Predicado: [NV: canta]].)
 
 Consejo: pega esta guía en un asistente de IA y pídele el texto con este formato.
@@ -646,6 +659,7 @@ function parseDoc(t){const bl=[];for(const raw of t.replace(/\r/g,'').split('\n'
   if(k.kind==='col'||k.kind==='div'){bl.push({t:k.kind,src:k.src});continue}
   if(k.box){const p=bl[bl.length-1];if(p&&p.t==='box')p.lines.push(k);else bl.push({t:'box',lines:[k]})}else bl.push({t:k.kind,align:k.align,runs:k.runs,num:k.num})}return bl}
 /* geo: {lineAt(p,i)->{y,x0,x1,yAt?}|null, single, U, lh} */
+const BLACK='#1b1b1b';
 function layout(text,prof,geo,o){
   const r=mulberry(o.seed||1),imp=o.imp,U=geo.U,pages=[],colOf=c=>!c||c==='ink'?o.ink:c==='acc'?o.acc:c;
   let p=0,li=-1,L=null,x=0,slope=0,yoff=0,over=0,stop=false,lineHasText=false,curAlign='l',lineAlign='l',ls=null;
@@ -694,6 +708,10 @@ function layout(text,prof,geo,o){
     else if(run.sp==='arrow'){const w=u*1.3;obj(w,(x0,y)=>({t:'arr',x0:x0+u*.1,x1:x0+w-u*.15,y:y-u*.28,col,U:u}));x+=u*.2}
     else if(run.sp==='chk'){const w=u*.92;obj(w,(x0,y)=>({t:'chk',x0,x1:x0+u*.68,y,on:run.on,col,U:u}));x+=u*.12}
     else if(run.sp==='gap'){if(lineHasText)x+=u*1.1}}
+  /* «1.», «2)», «a)», «b.» al principio de una línea o de una actividad: la etiqueta en negro y el resto en azul */
+  function lab(rs,num){if(!rs.length)return rs;const f=rs[0];if(f.sp||f.col)return rs;const m=/^(\s*)((?:\d{1,3}|[a-zA-Z])[.)º]|\d{1,3}\.\d{1,2}[.)]?)(\s+)/.exec(f.s);if(!m)return rs;
+    if(num!=null&&parseInt(m[2])===num)return[{...f,s:f.s.slice(m[0].length)},...rs.slice(1)];
+    return[{...f,s:m[2],col:BLACK},{...f,s:m[3]+f.s.slice(m[0].length)},...rs.slice(1)]}
   function runs(rs,mult,indent,base,extra){
     for(const run of rs){const st=extra?{...run,...extra}:run;if(run.sp){special(st,mult,base);continue}for(const pt of run.s.split(/( )/)){if(!pt)continue;if(pt===' '){space(mult);continue}place(word([...pt],mult,st,indent,base))}}}
   /* ---------- matemáticas ---------- */
@@ -766,16 +784,16 @@ function layout(text,prof,geo,o){
     firstBlock=false;
     if(b.t==='blank')continue;
     curAlign=b.align||'l';
-    if(b.t==='title'){runs(b.runs,1.35,0,'ink',ulT?{tu:1}:null)}
-    else if(b.t==='sub')runs(b.runs,1.15,0,'ink');
-    else if(b.t==='p')runs(b.runs,1,0,'ink');
-    else if(b.t==='act'){const n=b.num??(actN+1);actN=n;const xs=x;place(word([...String(n)],1.05,{col:'#1b1b1b'},0,'ink'));const d={t:'circ',x0:xs,x1:x,y:Y(xs)+yoff,col:'#1b1b1b',U,sd:(r()*1e9)|0};page().decos.push(d);x+=U*.35;space(1);runs(b.runs,1,0,'ink')}
+    if(b.t==='title'){runs(b.runs,1.35,0,BLACK,ulT?{tu:1}:null)}
+    else if(b.t==='sub')runs(b.runs,1.15,0,BLACK);
+    else if(b.t==='p')runs(lab(b.runs),1,0,'ink');
+    else if(b.t==='act'){const n=b.num??(actN+1);actN=n;const xs=x;place(word([...String(n)],1.05,{col:'#1b1b1b'},0,'ink'));const d={t:'circ',x0:xs,x1:x,y:Y(xs)+yoff,col:'#1b1b1b',U,sd:(r()*1e9)|0};page().decos.push(d);x+=U*.35;space(1);runs(lab(b.runs,n),1,0,'ink')}
     else if(b.t==='syn'){synBlock(b);gap=true}
     else if(b.t==='col'){colBlock(b.src);gap=true}
     else if(b.t==='div'){divBlock(b.src);gap=true}
     else if(b.t==='box'){let seg=null;const open=()=>{const a=L.x0+U*.1,b2=L.x1-U*.1;seg={p,x0:a,x1:b2,y0:Y(a)-geo.lh*.8,y0b:Y(b2)-geo.lh*.8,y1:Y(a),y1b:Y(b2)}};const close=()=>{if(seg&&pages[seg.p])pages[seg.p].decos.push({t:'box',x0:seg.x0,x1:seg.x1,y0:seg.y0,y0b:seg.y0b,y1:seg.y1+geo.lh*.36,y1b:seg.y1b+geo.lh*.36,col:o.ink,U,sd:(r()*1e9)|0})};
       open();b.lines.forEach((ln,k)=>{if(stop){over+=cnt(ln);return}if(k){nl();if(stop){over+=cnt(ln);return}}if(p!==seg.p){close();open()}curAlign=ln.align;x=L.x0+U*.55;
-        const m=ln.kind==='title'?1.35:ln.kind==='sub'?1.15:1;runs(ln.runs,m,U*.55,'ink',ln.kind==='title'&&ulT?{tu:1}:null);if(stop)return;if(p!==seg.p){close();open()}seg.y1=Y(seg.x0);seg.y1b=Y(seg.x1)});
+        const m=ln.kind==='title'?1.35:ln.kind==='sub'?1.15:1;runs(ln.kind==='p'||ln.kind==='act'?lab(ln.runs):ln.runs,m,U*.55,ln.kind==='title'||ln.kind==='sub'?BLACK:'ink',ln.kind==='title'&&ulT?{tu:1}:null);if(stop)return;if(p!==seg.p){close();open()}seg.y1=Y(seg.x0);seg.y1b=Y(seg.x1)});
       if(!stop||seg)close();gap=true}
     curAlign='l'}
   finishLine();

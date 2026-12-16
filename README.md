@@ -47,6 +47,7 @@ También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro
 | Etiqueta | Resultado |
 |---|---|
 | `(Activity: respuesta)` | Ejercicio numerado (1, 2, 3...): el número en un círculo en negro y la respuesta en azul; `(Activity_5: ...)` para elegir el número |
+| `a) respuesta` | Apartado de un ejercicio: la letra (o «1.», «2)»…) al principio de la línea sale en negro y el resto en azul |
 | `(Blank)` / `(Blank: 15)` | Hueco para rellenar |
 | `(Check: opción)` / `(Checked: opción)` | Casilla vacía o marcada |
 | `(Options: a \| b \| c)` | Opciones en fila: a) b) c) |
@@ -101,9 +102,13 @@ En **Foto** hay una tarjeta «Resolver una tarea con tu IA»: subes el PDF o las
 - Funciona con Ollama (`/api/chat`), con llama.cpp (`llama-server`) o con cualquier servidor compatible con OpenAI (`/v1/chat/completions`), publicado en internet con [ngrok](https://ngrok.com). El tipo de servidor y el modelo se detectan solos al pulsar «Probar conexión».
 - En Windows, `herramientas/Abrir IA para Scrito.bat` lo hace todo: busca tus modelos (los de Ollama y los .gguf de LM Studio, Hugging Face, llama.cpp, Descargas, Escritorio, Documentos…), los muestra en una sola lista (los .gguf partidos en varios archivos salen como uno, sin repetidos ni modelos de imagen, y marca los que ven imágenes) y, según el que elijas, arranca Ollama o llama-server (con su mmproj para ver imágenes: lo busca en la carpeta del modelo y en las de encima y, si no está, lo descarga solo de Hugging Face). Después abre ngrok y abre Scrito ya conectado, con la URL y la clave puestas.
 - La primera vez pide el authtoken de ngrok y, si faltan ngrok o llama.cpp, ofrece instalarlos con winget.
-- Para que solo tu Scrito pueda usar tu IA, el .bat crea una clave propia y ngrok rechaza las peticiones que no la llevan (política de tráfico de ngrok). La clave se guarda en `scrito-ia.cfg`, junto al .bat, y en ese navegador.
+- Para que solo tu Scrito pueda usar tu IA, el .bat crea una clave propia y ngrok rechaza las peticiones que no la llevan (política de tráfico de ngrok). La clave y la dirección de ngrok se guardan en `%APPDATA%\Scrito\scrito-ia.cfg` y son siempre las mismas (ngrok da a cada cuenta gratuita una dirección fija), así que en Scrito solo se ponen una vez.
 - Para fotos o PDF escaneados hace falta un modelo que vea imágenes (qwen2.5vl, gemma3, llava…). Del PDF se envía también el texto.
 - Las apps de claude.ai no pueden conectarse a servidores de fuera, así que esto funciona en la versión web de GitHub Pages: https://drac311.github.io/scrito/ . Tus letras y textos se pasan de una versión a otra con la copia de seguridad (Guardados); las fotos se vuelven a subir.
+
+### Colores y jerarquía
+
+Los títulos y subtítulos salen en negro; los números de ejercicio y las letras de los apartados, también; lo que responde el alumno, en azul. La guía explica el orden: Title, Subtitle (si hay), un Activity por ejercicio con su número y los apartados a), b)… debajo.
 
 ### Renglones
 
