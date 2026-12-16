@@ -7,19 +7,46 @@ set "CFG=%~dp0scrito-ia.cfg"
 
 echo.
 echo  ==============================================
-echo     IA local para Scrito
+echo     IA local para Scrito  (con ngrok)
 echo  ==============================================
 echo.
 
-rem --- Node.js hace falta para easytyga ---
-where npx >nul 2>&1
-if errorlevel 1 (
-  echo  No encuentro Node.js, que hace falta para easytyga.
-  echo  Instalalo desde https://nodejs.org  ^(version LTS^) y vuelve a abrir este archivo.
+if exist "%CFG%" for /f "usebackq tokens=1,* delims==" %%a in ("%CFG%") do set "%%a=%%b"
+
+rem --- ngrok: instalado y con tu authtoken ---
+call :buscarNgrok
+if not defined NG (
+  echo  No encuentro ngrok.
+  where winget >nul 2>&1
+  if not errorlevel 1 (
+    set "INST="
+    set /p "INST=  Lo instalo ahora con winget? (S/N): "
+    if /i "!INST!"=="S" (
+      winget install --id ngrok.ngrok -e --accept-source-agreements --accept-package-agreements
+      call :buscarNgrok
+    )
+  )
+)
+if not defined NG (
+  echo  Descargalo de https://ngrok.com/download , descomprime ngrok.exe junto a este archivo y vuelve a abrirlo.
   pause
   exit /b 1
 )
-if exist "%CFG%" for /f "usebackq tokens=1,* delims==" %%a in ("%CFG%") do set "%%a=%%b"
+set "NGCFG="
+for %%c in ("%LOCALAPPDATA%\ngrok\ngrok.yml" "%USERPROFILE%\AppData\Local\ngrok\ngrok.yml" "%USERPROFILE%\.ngrok2\ngrok.yml") do if exist "%%~c" findstr /i "authtoken" "%%~c" >nul 2>&1 && set "NGCFG=1"
+if not defined NGCFG (
+  echo.
+  echo  Falta tu authtoken de ngrok ^(solo se pide una vez^).
+  echo  Entra en https://dashboard.ngrok.com/get-started/your-authtoken , copialo y pegalo aqui.
+  set "TOK="
+  set /p "TOK=  Authtoken: "
+  if not defined TOK exit /b 1
+  "!NG!" config add-authtoken !TOK!
+)
+
+rem --- clave propia para que solo tu Scrito pueda usar tu IA ---
+if not defined SCRITO_KEY for /f "delims=" %%k in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N')"') do set "SCRITO_KEY=sk_%%k"
+call :guardarCfg
 
 rem =====================================================================
 rem  1. Ollama: si esta instalado, se arranca aceptando peticiones de la web
@@ -221,26 +248,48 @@ goto tunel
 
 rem =====================================================================
 :tunel
-echo|set /p="!SHOWNAME!"|clip
+echo.
+echo  Abriendo el tunel de ngrok...
+set "POL=%TEMP%\scrito-ngrok-policy.yml"
+call :escribirPolitica
+taskkill /f /im ngrok.exe >nul 2>&1
+set "HOSTH=!TARGET:http://=!"
+start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! --traffic-policy-file "%POL%"
+call :urlNgrok
+set "PROTEGIDO=1"
+if not defined URL (
+  echo  ngrok no acepta la proteccion con clave en tu cuenta; lo abro sin ella.
+  taskkill /f /im ngrok.exe >nul 2>&1
+  start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH!
+  set "PROTEGIDO="
+  call :urlNgrok
+)
+if not defined URL (
+  echo  ngrok no arranca. Mira su ventana para ver el error.
+  pause
+  exit /b 1
+)
+echo|set /p="!URL!"|clip
 echo.
 echo  ----------------------------------------------
-echo   Modelo: !SHOWNAME!   ^(con !SERVER!^)
-echo   ^(el nombre ya esta copiado, por si lo necesitas en "Modelo"^)
+echo   Todo listo.
+echo     Modelo: !SHOWNAME!   ^(con !SERVER!^)
+echo     URL:    !URL!
+if defined PROTEGIDO echo     Clave:  !SCRITO_KEY!
 echo.
-echo   Ahora se abre easytyga. En Scrito, en
-echo   "Conexion con tu IA", pon:
-echo     - URL   = la "Public URL"
-echo     - Clave = la "API Key"
-echo   El tipo y el modelo se detectan solos al pulsar "Probar conexion".
-echo.
-echo   Para apagarlo, cierra esta ventana y la de !SERVER! ^(minimizada^).
+echo   Scrito se abre ya con la URL y la clave puestas.
+echo   Si usas otro navegador o el movil, copialas en
+echo   "Conexion con tu IA" ^(la URL ya esta copiada^).
 echo  ----------------------------------------------
 echo.
-start "" "https://drac311.github.io/scrito/#foto"
-call npx -y @easytyga/cli --target !TARGET!
-echo.
-echo  easytyga se ha cerrado.
-pause
+if defined PROTEGIDO (start "" "https://drac311.github.io/scrito/?ai=!URL!&k=!SCRITO_KEY!#foto") else (start "" "https://drac311.github.io/scrito/?ai=!URL!#foto")
+echo  Deja esta ventana abierta mientras uses Scrito.
+echo  Cuando acabes, pulsa una tecla aqui para apagarlo todo.
+pause >nul
+taskkill /f /im ngrok.exe >nul 2>&1
+taskkill /f /im llama-server.exe >nul 2>&1
+echo  Apagado.
+timeout /t 2 /nobreak >nul
 exit /b 0
 
 rem =====================================================================
@@ -267,4 +316,62 @@ exit /b 0
 :guardarCfg
 > "%CFG%" echo LLAMA_EXE=!LLAMA_EXE!
 >> "%CFG%" echo EXTRA_DIR=!EXTRA_DIR!
+>> "%CFG%" echo SCRITO_KEY=!SCRITO_KEY!
+exit /b 0
+
+:buscarNgrok
+set "NG="
+for /f "delims=" %%p in ('where ngrok 2^>nul') do if not defined NG set "NG=%%p"
+if not defined NG if exist "%~dp0ngrok.exe" set "NG=%~dp0ngrok.exe"
+if not defined NG if exist "%LOCALAPPDATA%\Microsoft\WinGet\Links\ngrok.exe" set "NG=%LOCALAPPDATA%\Microsoft\WinGet\Links\ngrok.exe"
+if not defined NG for %%R in ("%LOCALAPPDATA%\Microsoft\WinGet\Packages" "%USERPROFILE%\Downloads" "%USERPROFILE%\Desktop") do (
+  if not defined NG if exist "%%~R" for /f "delims=" %%p in ('where /r "%%~R" ngrok.exe 2^>nul') do if not defined NG set "NG=%%p"
+)
+exit /b 0
+
+:urlNgrok
+set "URL="
+set /a tries=0
+:urlNgrok2
+timeout /t 1 /nobreak >nul
+for /f "delims=" %%u in ('powershell -NoProfile -Command "try{(@((Invoke-RestMethod http://127.0.0.1:4040/api/tunnels).tunnels.public_url) -like 'https*')[0]}catch{}" 2^>nul') do set "URL=%%u"
+if defined URL exit /b 0
+set /a tries+=1
+if !tries! lss 15 goto urlNgrok2
+exit /b 0
+
+
+:escribirPolitica
+rem (sin expansion retrasada: la politica lleva signos de exclamacion)
+setlocal DisableDelayedExpansion
+> "%POL%" echo on_http_request:
+>> "%POL%" echo   - expressions: ["req.method == 'OPTIONS'"]
+>> "%POL%" echo     actions:
+>> "%POL%" echo       - type: custom-response
+>> "%POL%" echo         config:
+>> "%POL%" echo           status_code: 204
+>> "%POL%" echo           headers:
+>> "%POL%" echo             access-control-allow-origin: "*"
+>> "%POL%" echo             access-control-allow-methods: "GET, POST, OPTIONS"
+>> "%POL%" echo             access-control-allow-headers: "authorization, content-type, ngrok-skip-browser-warning"
+>> "%POL%" echo             access-control-max-age: "86400"
+>> "%POL%" echo   - expressions: ["!('authorization' in req.headers) || req.headers['authorization'][0] != 'Bearer %SCRITO_KEY%'"]
+>> "%POL%" echo     actions:
+>> "%POL%" echo       - type: custom-response
+>> "%POL%" echo         config:
+>> "%POL%" echo           status_code: 401
+>> "%POL%" echo           body: "Clave incorrecta"
+>> "%POL%" echo           headers:
+>> "%POL%" echo             access-control-allow-origin: "*"
+>> "%POL%" echo             content-type: "text/plain"
+>> "%POL%" echo on_http_response:
+>> "%POL%" echo   - actions:
+>> "%POL%" echo       - type: remove-headers
+>> "%POL%" echo         config:
+>> "%POL%" echo           headers: ["access-control-allow-origin"]
+>> "%POL%" echo       - type: add-headers
+>> "%POL%" echo         config:
+>> "%POL%" echo           headers:
+>> "%POL%" echo             access-control-allow-origin: "*"
+endlocal
 exit /b 0

@@ -138,14 +138,14 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
         <pre class="aiout hide" id="aiOut"></pre>
         <details class="more" id="aiCfg">
           <summary>Conexión con tu IA</summary>
-          <label class="f"><b>URL (la «Public URL» de easytyga)</b><input type="url" id="aiUrl" placeholder="https://relay.easytyga.com/t/abc123" autocomplete="off" spellcheck="false"></label>
-          <label class="f"><b>Clave (API Key)</b><input type="password" id="aiKey" placeholder="et_…" autocomplete="off" spellcheck="false"></label>
+          <label class="f"><b>URL (la de ngrok)</b><input type="url" id="aiUrl" placeholder="https://xxxx.ngrok-free.app" autocomplete="off" spellcheck="false"></label>
+          <label class="f"><b>Clave</b><input type="password" id="aiKey" placeholder="sk_…" autocomplete="off" spellcheck="false"></label>
           <div class="two">
             <label class="f"><b>Modelo</b><input type="text" id="aiModel" list="aiModels" placeholder="se rellena solo" autocomplete="off" spellcheck="false"><datalist id="aiModels"></datalist></label>
             <label class="f"><b>Tipo</b><select id="aiType"><option value="auto">Automático</option><option value="ollama">Ollama</option><option value="openai">llama.cpp / compatible con OpenAI</option></select></label>
           </div>
           <div class="row"><button class="btn sm" id="aiTest">Probar conexión</button><span class="note" id="aiTestInfo"></span></div>
-          <p class="note">Para leer fotos y PDF escaneados el modelo tiene que ver imágenes (por ejemplo qwen2.5vl, gemma3 o llava). La clave solo se guarda en este navegador. El tipo (Ollama o llama.cpp) y el modelo se detectan solos. En Windows, el archivo «Abrir IA para Scrito.bat» del repositorio lo arranca todo.</p>
+          <p class="note">Para leer fotos y PDF escaneados el modelo tiene que ver imágenes (por ejemplo qwen2.5vl, gemma3 o llava). La clave solo se guarda en este navegador. El tipo (Ollama o llama.cpp) y el modelo se detectan solos. En Windows, el archivo «Abrir IA para Scrito.bat» del repositorio lo arranca todo con ngrok y abre Scrito ya conectado.</p>
         </details>
       </div>
       <div class="card" id="fTextCard">
@@ -1436,19 +1436,21 @@ $('#fPng').onclick=e=>withBusy(e.target,async()=>{if(!P.rc)return;const cs=await
 $('#fPdf').onclick=e=>withBusy(e.target,async()=>{if(!P.rc)return;await loadScript(LIB.pdf);const cs=await allPages(),pw=210,ph=297,d=new window.jspdf.jsPDF({unit:'mm',format:'a4'});cs.forEach((c,i)=>{if(i)d.addPage();const s=Math.min(pw/c.width,ph/c.height);d.addImage(c.toDataURL('image/jpeg',.93),'JPEG',(pw-c.width*s)/2,(ph-c.height*s)/2,c.width*s,c.height*s)});await save(pname('pdf'),d.output('blob'))});
 
 
-/* ================= resolver tareas con la IA del usuario (Ollama / OpenAI por easytyga u otro túnel) ================= */
+/* ================= resolver tareas con la IA del usuario (Ollama o llama.cpp a través de ngrok u otro túnel) ================= */
 const AI={files:[],ctl:null};
 const aiCfgGet=()=>{try{return JSON.parse(localStorage.getItem('scrito_ai')||'{}')}catch(e){return{}}};
 const aiCfgSave=()=>{try{localStorage.setItem('scrito_ai',JSON.stringify({url:$('#aiUrl').value.trim(),key:$('#aiKey').value.trim(),model:$('#aiModel').value.trim(),type:$('#aiType').value}))}catch(e){}};
+/* el .bat abre Scrito con ?ai=URL&k=CLAVE: se guardan y se quitan de la dirección */
+try{const q=new URLSearchParams(location.search),u=q.get('ai'),k=q.get('k');if(u){const c=aiCfgGet();c.url=u;if(k)c.key=k;c.type=c.type||'auto';localStorage.setItem('scrito_ai',JSON.stringify(c));history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>toast('Conectado con tu IA: ya puedes subir la tarea.',4000),800)}}catch(e){}
 {const c=aiCfgGet();if(c.url)$('#aiUrl').value=c.url;if(c.key)$('#aiKey').value=c.key;if(c.model)$('#aiModel').value=c.model;if(c.type)$('#aiType').value=c.type;if(!c.url)$('#aiCfg').open=true}
 ['#aiUrl','#aiKey','#aiModel','#aiType'].forEach(id=>$(id).addEventListener('change',()=>{aiCfgSave();AI.det=null}));
 const aiBase=()=>$('#aiUrl').value.trim().replace(/\/+$/,'').replace(/\/(api\/chat|api\/generate|v1\/chat\/completions|v1)$/,'');
-const aiHeaders=()=>{const k=$('#aiKey').value.trim(),h={'Content-Type':'application/json'};if(k){h.Authorization='Bearer '+k;h['X-API-Key']=k}return h};
+const aiHeaders=()=>{const k=$('#aiKey').value.trim(),h={'Content-Type':'application/json'};if(k)h.Authorization='Bearer '+k;if(/ngrok/i.test($('#aiUrl').value))h['ngrok-skip-browser-warning']='1';return h};
 const inClaude=()=>/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)||location.origin==='null';
-function aiErr(e,res){if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la API Key.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';return'La IA respondió con un error '+res.status+'.'}
+function aiErr(e,res){if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la clave.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';return'La IA respondió con un error '+res.status+'.'}
   if(e&&e.name==='AbortError')return'Parado.';
   if(inClaude())return'Desde la app de claude.ai no se puede conectar con tu IA. Abre Scrito en drac311.github.io/scrito (tus letras y textos se pasan con la copia de seguridad, en Guardados).';
-  return'No se pudo conectar con tu IA. Comprueba la URL y la clave, que easytyga siga en marcha y, si usas Ollama, que esté arrancado con OLLAMA_ORIGINS=* (o que llama-server esté en marcha).'}
+  return'No se pudo conectar con tu IA. Comprueba la URL y la clave, que la ventana de ngrok siga abierta y, si usas Ollama, que esté arrancado con OLLAMA_ORIGINS=* (o que llama-server esté en marcha).'}
 /* detecta si al otro lado hay Ollama o llama.cpp/OpenAI y qué modelos tiene */
 async function aiDetect(force){const b=aiBase(),want=$('#aiType').value;if(!force&&AI.det&&AI.det.b===b&&(want==='auto'||AI.det.type===want))return AI.det;
   const tries=want==='auto'?['ollama','openai']:[want];let last=null;
