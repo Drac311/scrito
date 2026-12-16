@@ -94,6 +94,15 @@ Todo se procesa en tu navegador. Tu letra, los textos y las fotos se guardan en 
 
 Librerías cargadas bajo demanda desde cdnjs: jsPDF (PDF), pdf.js (importar PDF), mammoth (importar DOCX) y JSZip (exportar varias páginas). Tipografías de Google Fonts (Caveat y Figtree).
 
+### Resolver tareas con tu IA
+
+En **Foto** hay una tarjeta «Resolver una tarea con tu IA»: subes el PDF o las fotos de la tarea, tu IA local la resuelve con el formato de la guía, el texto queda en «Nuevo texto» (y en Mis textos) y se genera la foto con tu letra.
+
+- Funciona con Ollama (`/api/chat`) o con cualquier servidor compatible con OpenAI (`/v1/chat/completions`), por ejemplo a través de [easytyga](https://easytyga.com): URL pública, API Key y modelo. La clave se envía como `Authorization: Bearer` y `X-API-Key`, y solo se guarda en ese navegador.
+- Para fotos o PDF escaneados hace falta un modelo que vea imágenes (qwen2.5vl, gemma3, llava…). Del PDF se envía también el texto.
+- Con Ollama, arráncalo con `OLLAMA_ORIGINS=*` para que acepte peticiones del navegador.
+- Las apps de claude.ai no pueden conectarse a servidores de fuera, así que esto funciona en la versión web de GitHub Pages: https://drac311.github.io/scrito/ . Tus letras y textos se pasan de una versión a otra con la copia de seguridad (Guardados); las fotos se vuelven a subir.
+
 ### Renglones
 
 La detección de renglones funciona con líneas muy claras o finas y con sombras: compara cada fila con el papel de alrededor, mira la hoja en cuatro franjas y aprovecha que los renglones están a la misma distancia para completar los que apenas se ven. Si está activado «Uno sí, uno no», la app lo indica junto al número de renglones para escribir.
