@@ -7,7 +7,8 @@ Reescribe con tu propia letra el texto de fotos de hojas ya escritas. Es una sol
 **Mi letra**: digitaliza tu letra de tres formas.
 - Dibujando cada carácter en la pantalla (se guarda como trazo vectorial).
 - Con una plantilla A4 imprimible: la rellenas, le haces una foto y se detectan las 4 marcas de las esquinas.
-- Escaneando apuntes que ya tengas: subes la foto, tocas una letra (o arrastras un recuadro alrededor), dices cuál es y se guarda. Así con todas las que quieras. Con dos dedos se hace zoom y se mueve la foto; en la vista previa se pueden ajustar la línea donde apoya la letra y la altura de las minúsculas. «Deshacer la última» quita la última guardada.
+- Escaneando apuntes que ya tengas: subes la foto, marcas los márgenes del cuaderno (lo de fuera se ignora) y pulsas **Reconocer toda la hoja**. Un reconocedor de letras propone qué es cada una: las seguras en azul y las dudosas en naranja, que se corrigen tocándolas. **Guardar las seguras** las añade todas a tu letra. También puedes tocar una letra suelta o arrastrar un recuadro: aparece una propuesta y tú decides. Zoom con dos dedos; en la vista previa se ajustan la línea donde apoya la letra y la altura de las minúsculas.
+- El reconocedor es una red neuronal pequeña que funciona dentro del navegador, sin enviar nada. Está entrenada con unas 700.000 letras y números escritos a mano (EMNIST), 40.000 letras de 68 tipografías manuscritas y 62.000 formas que no son letras (renglones, cuadrícula, recuadros, agujeros, garabatos, manchas, dos letras pegadas), para que no confunda el cuaderno con letras. Decide mayúscula o minúscula por la altura en el renglón y detecta tildes y la ñ.
 - **Ordenar mi letra**: iguala tamaños y apoya todas las letras en el renglón (con opción de deshacer).
 - La plantilla ajusta el umbral a cada casilla, así que también capta bolígrafo flojo o lápiz.
 
