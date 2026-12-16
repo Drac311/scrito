@@ -270,7 +270,7 @@ if defined MMPROJ (
 )
 echo.
 echo  Arrancando llama-server con !SHOWNAME!...
-start "llama-server (no cierres esta ventana)" /min "!LS!" -m "!MODEL!" !VISION! --host 127.0.0.1 --port 8080 -c 8192 -ngl 99
+start "llama-server (no cierres esta ventana)" /min "!LS!" -m "!MODEL!" !VISION! --host 127.0.0.1 --port 8080 -c 16384 -ngl 99 --jinja
 set /a tries=0
 :esperaLlama
 timeout /t 2 /nobreak >nul
@@ -352,6 +352,7 @@ echo.
 echo   La URL y la clave son siempre las mismas: si ya las pusiste en
 echo   Scrito ^(tambien en el movil^), no tienes que volver a cambiarlas.
 echo   Scrito se abre ya con la URL y la clave puestas.
+echo   El chat con tu IA esta en https://drac311.github.io/scrito/chat/
 echo   Si usas otro navegador o el movil, copialas en
 echo   "Conexion con tu IA" ^(la URL ya esta copiada^).
 echo  ----------------------------------------------
@@ -430,7 +431,7 @@ setlocal DisableDelayedExpansion
 >> "%POL%" echo           status_code: 204
 >> "%POL%" echo           headers:
 >> "%POL%" echo             access-control-allow-origin: "*"
->> "%POL%" echo             access-control-allow-methods: "GET, POST, OPTIONS"
+>> "%POL%" echo             access-control-allow-methods: "GET, POST, PUT, DELETE, OPTIONS"
 >> "%POL%" echo             access-control-allow-headers: "authorization, content-type, ngrok-skip-browser-warning"
 >> "%POL%" echo             access-control-max-age: "86400"
 >> "%POL%" echo   - expressions: ["!('authorization' in req.headers) || req.headers['authorization'][0] != 'Bearer %SCRITO_KEY%'"]
@@ -568,7 +569,7 @@ foreach ($c in $cands) {
 // Puerta de Scrito: cola de turnos y proteccion de la clave delante de tu IA local.
 // La arranca «Abrir IA para Scrito.bat». No necesita instalar nada aparte de Node.js.
 'use strict';
-const http = require('http'), crypto = require('crypto'), fs = require('fs');
+const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const TARGET = new URL(process.env.TARGET || 'http://127.0.0.1:11434');
 const KEY = process.env.SCRITO_KEY || '';
 const PORT = +process.env.PUERTA_PORT || 8787;
@@ -609,9 +610,10 @@ function keyOk(req) {
 /* ---------- utilidades ---------- */
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type, ngrok-skip-browser-warning');
   res.setHeader('Access-Control-Max-Age', '86400');
+  res.setHeader('Access-Control-Allow-Private-Network', 'true'); // para que el chat del PC pueda hablar con http://127.0.0.1
 }
 function send(res, code, msg) { if (res.headersSent) return; res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: msg } })); }
 function readBody(req) {
@@ -622,6 +624,114 @@ function readBody(req) {
 function upstream(method, path, body, headers) {
   return http.request({ hostname: TARGET.hostname, port: TARGET.port || 80, path, method,
     headers: { ...headers, host: TARGET.host, ...(body ? { 'content-length': body.length } : {}) } });
+}
+
+/* ---------- herramientas para el chat: buscar en internet y leer paginas ---------- */
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const ent = s => String(s).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
+const strip = s => ent(String(s).replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+async function getText(url, ms = 15000, max = 3e6) {
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8' }, signal: ac.signal, redirect: 'follow' });
+    const buf = Buffer.from(await r.arrayBuffer()); return { status: r.status, type: r.headers.get('content-type') || '', url: r.url, text: buf.subarray(0, max).toString('utf8') };
+  } finally { clearTimeout(tm); }
+}
+async function search(q, n = 6) {
+  const out = [];
+  try { // DuckDuckGo (version sin JavaScript)
+    const r = await getText('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q) + '&kl=es-es');
+    const re = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, hits = []; let m;
+    while ((m = re.exec(r.text))) hits.push({ u: m[1], t: m[2], end: re.lastIndex });
+    hits.forEach((h, i) => { if (out.length >= n) return; const seg = r.text.slice(h.end, i + 1 < hits.length ? hits[i + 1].end - 400 : h.end + 3000);
+      const sn = /class="result__snippet"[^>]*>([\s\S]*?)<\/(?:a|td|div)>/.exec(seg); let u = ent(h.u); const g = /[?&]uddg=([^&]+)/.exec(u); if (g) u = decodeURIComponent(g[1]); if (u.startsWith('//')) u = 'https:' + u;
+      if (/^https?:/.test(u) && !/duckduckgo\.com\/y\.js/.test(u)) out.push({ title: strip(h.t), url: u, snippet: strip(sn ? sn[1] : '') }); });
+  } catch (e) {}
+  if (!out.length) try { // Bing (RSS) si DuckDuckGo no responde
+    const r = await getText('https://www.bing.com/search?format=rss&setlang=es&q=' + encodeURIComponent(q));
+    const re = /<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>[\s\S]*?<description>([\s\S]*?)<\/description>/g; let m;
+    while ((m = re.exec(r.text)) && out.length < n) out.push({ title: strip(m[1]), url: ent(m[2]).trim(), snippet: strip(m[3]) });
+  } catch (e) {}
+  return out;
+}
+async function readPage(url, maxChars = 16000) {
+  if (!/^https?:\/\//i.test(url)) throw new Error('La dirección tiene que empezar por http:// o https://');
+  const r = await getText(url);
+  if (!/text|html|json|xml/i.test(r.type)) return { url: r.url, title: '', text: '(No es una página de texto: ' + r.type + ')' };
+  const title = strip((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(r.text) || [])[1] || '');
+  let h = r.text.replace(/<(script|style|noscript|svg|nav|footer|header|form|iframe)[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ');
+  h = h.replace(/<\/(p|div|li|h\d|tr|br|section|article)>/gi, '\n').replace(/<br\s*\/?>/gi, '\n');
+  const text = ent(h.replace(/<[^>]+>/g, ' ')).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+  return { url: r.url, title, text: text.slice(0, maxChars) + (text.length > maxChars ? '\n[…recortado]' : '') };
+}
+
+/* ---------- MCP: servidores de herramientas (locales por stdio o remotos por HTTP) ---------- */
+const MCP_FILE = process.env.SCRITO_MCP || path.join(process.env.APPDATA || process.env.HOME || '.', 'Scrito', 'mcp.json');
+const mcp = new Map(); // nombre -> {cfg, status, error, tools, client}
+let rpcId = 1;
+class StdioClient {
+  constructor(cfg) { this.cfg = cfg; this.pending = new Map(); this.buf = '';
+    this.p = spawn(cfg.command, cfg.args || [], { shell: process.platform === 'win32', env: { ...process.env, ...(cfg.env || {}) }, windowsHide: true });
+    this.p.stdout.setEncoding('utf8'); this.p.stdout.on('data', d => { this.buf += d; let i; while ((i = this.buf.indexOf('\n')) >= 0) { const ln = this.buf.slice(0, i).trim(); this.buf = this.buf.slice(i + 1); if (ln) this.onMsg(ln); } });
+    this.p.stderr.on('data', d => { this.err = String(d).slice(-400); });
+    this.p.on('exit', c => { this.dead = true; for (const [, pr] of this.pending) pr.ko(new Error('El servidor MCP se ha cerrado (' + c + '). ' + (this.err || ''))); this.pending.clear(); });
+    this.p.on('error', e => { this.dead = true; this.err = e.message; }); }
+  onMsg(ln) { let m; try { m = JSON.parse(ln); } catch (e) { return; } if (m.id != null && this.pending.has(m.id)) { const pr = this.pending.get(m.id); this.pending.delete(m.id); m.error ? pr.ko(new Error(m.error.message || 'Error MCP')) : pr.ok(m.result); } }
+  request(method, params, ms = 120000) { if (this.dead) return Promise.reject(new Error('El servidor MCP no está en marcha. ' + (this.err || ''))); const id = rpcId++;
+    return new Promise((ok, ko) => { const tm = setTimeout(() => { this.pending.delete(id); ko(new Error('El servidor MCP no contesta')); }, ms); this.pending.set(id, { ok: v => { clearTimeout(tm); ok(v); }, ko: e => { clearTimeout(tm); ko(e); } });
+      this.p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n'); }); }
+  notify(method, params) { if (!this.dead) this.p.stdin.write(JSON.stringify({ jsonrpc: '2.0', method, params }) + '\n'); }
+  close() { try { this.p.kill(); } catch (e) {} }
+}
+class HttpClient {
+  constructor(cfg) { this.cfg = cfg; this.sid = null; }
+  async request(method, params, ms = 120000, notif = false) {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+    try { const body = notif ? { jsonrpc: '2.0', method, params } : { jsonrpc: '2.0', id: rpcId++, method, params };
+      const r = await fetch(this.cfg.url, { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(this.sid ? { 'Mcp-Session-Id': this.sid } : {}), ...(this.cfg.headers || {}) }, body: JSON.stringify(body) });
+      const sid = r.headers.get('mcp-session-id'); if (sid) this.sid = sid; if (notif) return null;
+      if (!r.ok) throw new Error('El servidor MCP respondió ' + r.status);
+      const t = await r.text(); let msg = null;
+      if ((r.headers.get('content-type') || '').includes('event-stream')) { for (const ln of t.split('\n')) if (ln.startsWith('data:')) { try { const j = JSON.parse(ln.slice(5)); if (j.id === body.id) msg = j; } catch (e) {} } } else msg = JSON.parse(t);
+      if (!msg) throw new Error('Respuesta MCP vacía'); if (msg.error) throw new Error(msg.error.message || 'Error MCP'); return msg.result;
+    } finally { clearTimeout(tm); } }
+  notify(method, params) { this.request(method, params, 15000, true).catch(() => {}); }
+  close() {}
+}
+function mcpLoad() { try { return JSON.parse(fs.readFileSync(MCP_FILE, 'utf8')); } catch (e) { return { servers: [] }; } }
+function mcpSave(cfg) { fs.mkdirSync(path.dirname(MCP_FILE), { recursive: true }); fs.writeFileSync(MCP_FILE, JSON.stringify(cfg, null, 2)); }
+async function mcpStart(cfg) {
+  const old = mcp.get(cfg.name); if (old && old.client) old.client.close();
+  const e = { cfg, status: 'arrancando', tools: [], error: '' }; mcp.set(cfg.name, e);
+  try { e.client = cfg.url ? new HttpClient(cfg) : new StdioClient(cfg);
+    await e.client.request('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'scrito-chat', version: '1.0' } }, 60000);
+    e.client.notify('notifications/initialized', {});
+    const tl = await e.client.request('tools/list', {}, 60000); e.tools = (tl && tl.tools) || []; e.status = 'listo'; log(`MCP «${cfg.name}»: ${e.tools.length} herramientas`);
+  } catch (err) { e.status = 'error'; e.error = String(err.message || err).slice(0, 400); log(`MCP «${cfg.name}» falló: ${e.error}`); }
+}
+async function mcpStartAll() { for (const [, e] of mcp) if (e.client) e.client.close(); mcp.clear(); for (const c of mcpLoad().servers || []) if (c && c.name && c.enabled !== false) await mcpStart(c); }
+const mcpInfo = () => ({ archivo: MCP_FILE, servers: (mcpLoad().servers || []).map(c => { const e = mcp.get(c.name) || {}; return { name: c.name, command: c.command, args: c.args, url: c.url, enabled: c.enabled !== false, status: c.enabled === false ? 'apagado' : e.status || 'apagado', error: e.error || '', tools: (e.tools || []).map(x => ({ name: x.name, description: x.description || '', inputSchema: x.inputSchema || { type: 'object', properties: {} } })) }; }) });
+const isLocal = req => !req.headers['x-forwarded-for'] && /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
+function json(res, code, obj) { if (res.headersSent) return; res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); }
+async function scritoApi(req, res, u) {
+  try {
+    if (u.pathname === '/scrito/search') { const q = u.searchParams.get('q') || ''; if (!q.trim()) return json(res, 400, { error: { message: 'Falta la búsqueda' } }); return json(res, 200, { results: await search(q, Math.min(10, +u.searchParams.get('n') || 6)) }); }
+    if (u.pathname === '/scrito/fetch') return json(res, 200, await readPage(u.searchParams.get('url') || ''));
+    if (u.pathname === '/scrito/mcp' && req.method === 'GET') return json(res, 200, { ...mcpInfo(), local: isLocal(req) });
+    if (u.pathname === '/scrito/mcp/call' && req.method === 'POST') {
+      const b = JSON.parse((await readBody(req)).toString() || '{}'), e = mcp.get(b.server);
+      if (!e || e.status !== 'listo') return json(res, 400, { error: { message: 'El servidor MCP «' + b.server + '» no está listo' } });
+      const r = await e.client.request('tools/call', { name: b.tool, arguments: b.arguments || {} });
+      return json(res, 200, r || {});
+    }
+    if (u.pathname === '/scrito/mcp/servers' && req.method === 'PUT') {
+      // cambiar que programas se arrancan solo se permite desde este PC, nunca desde internet
+      if (!isLocal(req)) return json(res, 403, { error: { message: 'Por seguridad, los servidores MCP solo se pueden añadir o cambiar desde el propio PC.' } });
+      const b = JSON.parse((await readBody(req)).toString() || '{}'); if (!Array.isArray(b.servers)) return json(res, 400, { error: { message: 'Formato incorrecto' } });
+      mcpSave({ servers: b.servers.filter(s => s && s.name) }); await mcpStartAll(); return json(res, 200, { ...mcpInfo(), local: true });
+    }
+    if (u.pathname === '/scrito/mcp/reload' && req.method === 'POST') { await mcpStartAll(); return json(res, 200, { ...mcpInfo(), local: isLocal(req) }); }
+    return json(res, 404, { error: { message: 'No existe' } });
+  } catch (err) { return json(res, 500, { error: { message: String(err.message || err).slice(0, 500) } }); }
 }
 
 /* ---------- cola de turnos ---------- */
@@ -640,6 +750,7 @@ const server = http.createServer(async (req, res) => {
   if (until) { res.setHeader('Retry-After', Math.ceil((until - Date.now()) / 1000)); return send(res, 429, 'Demasiados intentos con una clave incorrecta. Espera media hora.'); }
   if (!keyOk(req)) { fail(ip); return setTimeout(() => send(res, 401, 'Clave incorrecta'), 800); } // la espera frena a quien prueba claves
   fails.delete(ip); trusted.set(ip, Date.now());
+  const u0 = new URL(req.url, 'http://x'); if (u0.pathname.startsWith('/scrito/')) return scritoApi(req, res, u0);
   const hdr = { 'content-type': req.headers['content-type'] || 'application/json', accept: req.headers['accept'] || '*/*' };
 
   if (req.method !== 'POST') { // listar modelos y similares: no pasan por la cola
@@ -682,4 +793,5 @@ const server = http.createServer(async (req, res) => {
   job.tell(queue.length); next();
 });
 server.requestTimeout = 0; server.headersTimeout = 60e3;
-server.listen(PORT, '127.0.0.1', () => log(`Puerta de Scrito lista en el puerto ${PORT} -> ${TARGET.origin}. Una tarea cada vez, las demas esperan su turno.`));
+server.listen(PORT, '127.0.0.1', () => { log(`Puerta de Scrito lista en el puerto ${PORT} -> ${TARGET.origin}. Una tarea cada vez, las demas esperan su turno.`); mcpStartAll(); });
+process.on('exit', () => { for (const [, e] of mcp) if (e.client) e.client.close(); });

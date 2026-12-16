@@ -108,6 +108,18 @@ En **Foto** hay una tarjeta «Resolver una tarea con tu IA»: subes el PDF o las
 - Para fotos o PDF escaneados hace falta un modelo que vea imágenes (qwen2.5vl, gemma3, llava…). Del PDF se envía también el texto.
 - Las apps de claude.ai no pueden conectarse a servidores de fuera, así que esto funciona en la versión web de GitHub Pages: https://drac311.github.io/scrito/ . Tus letras y textos se pasan de una versión a otra con la copia de seguridad (Guardados); las fotos se vuelven a subir.
 
+### Scrito Chat
+
+Un chat con tu IA, al estilo del de llama.cpp, en https://drac311.github.io/scrito/chat/ . Usa la misma URL y clave que Scrito (las coge solas) y se puede instalar como app en el móvil y en el PC («Instalar la app» o «Añadir a pantalla de inicio»).
+
+- Conversaciones guardadas en el dispositivo, con renombrar, borrar, editar un mensaje, volver a generar, copiar, exportar e importar.
+- Markdown, tablas, código con colores y fórmulas (LaTeX). Muestra el razonamiento de los modelos que piensan.
+- Adjuntar fotos (si el modelo ve imágenes), PDF y archivos de texto.
+- Herramientas: buscar en internet (DuckDuckGo, y Bing si falla), leer páginas, calculadora y fecha. Las búsquedas las hace tu PC, a través de la «puerta».
+- **MCP**: la puerta arranca tus servidores MCP (locales con `command`/`args` o remotos con `url`) y el chat los ofrece al modelo como herramientas. Se configuran en Ajustes; por seguridad, añadirlos o cambiarlos solo se puede desde el propio PC (se guardan en `%APPDATA%\Scrito\mcp.json`).
+- Respeta la cola de turnos: si hay gente delante, lo dice.
+- Para las herramientas, llama.cpp necesita `--jinja` (el .bat ya lo pone). En Ollama, el modelo tiene que admitir herramientas.
+
 ### Colores y jerarquía
 
 Los títulos y subtítulos salen en negro; los números de ejercicio y las letras de los apartados, también; lo que responde el alumno, en azul. La guía explica el orden: Title, Subtitle (si hay), un Activity por ejercicio con su número y los apartados a), b)… debajo.

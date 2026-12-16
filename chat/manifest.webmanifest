@@ -1,0 +1,16 @@
+{
+  "name": "Scrito Chat",
+  "short_name": "Chat",
+  "description": "Chat con tu IA local (Ollama o llama.cpp), con búsqueda en internet y herramientas MCP.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f3fbf",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
