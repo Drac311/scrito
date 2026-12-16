@@ -141,11 +141,11 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           <label class="f"><b>URL (la «Public URL» de easytyga)</b><input type="url" id="aiUrl" placeholder="https://relay.easytyga.com/t/abc123" autocomplete="off" spellcheck="false"></label>
           <label class="f"><b>Clave (API Key)</b><input type="password" id="aiKey" placeholder="et_…" autocomplete="off" spellcheck="false"></label>
           <div class="two">
-            <label class="f"><b>Modelo</b><input type="text" id="aiModel" list="aiModels" placeholder="qwen2.5vl:7b" autocomplete="off" spellcheck="false"><datalist id="aiModels"></datalist></label>
-            <label class="f"><b>Tipo</b><select id="aiType"><option value="ollama">Ollama</option><option value="openai">Compatible con OpenAI</option></select></label>
+            <label class="f"><b>Modelo</b><input type="text" id="aiModel" list="aiModels" placeholder="se rellena solo" autocomplete="off" spellcheck="false"><datalist id="aiModels"></datalist></label>
+            <label class="f"><b>Tipo</b><select id="aiType"><option value="auto">Automático</option><option value="ollama">Ollama</option><option value="openai">llama.cpp / compatible con OpenAI</option></select></label>
           </div>
           <div class="row"><button class="btn sm" id="aiTest">Probar conexión</button><span class="note" id="aiTestInfo"></span></div>
-          <p class="note">Para leer fotos y PDF escaneados el modelo tiene que ver imágenes (por ejemplo qwen2.5vl, gemma3 o llava). La clave solo se guarda en este navegador. Si usas Ollama, arráncalo con <code>OLLAMA_ORIGINS=*</code> para que acepte peticiones desde esta web.</p>
+          <p class="note">Para leer fotos y PDF escaneados el modelo tiene que ver imágenes (por ejemplo qwen2.5vl, gemma3 o llava). La clave solo se guarda en este navegador. El tipo (Ollama o llama.cpp) y el modelo se detectan solos. En Windows, el archivo «Abrir IA para Scrito.bat» del repositorio lo arranca todo.</p>
         </details>
       </div>
       <div class="card" id="fTextCard">
@@ -1441,19 +1441,26 @@ const AI={files:[],ctl:null};
 const aiCfgGet=()=>{try{return JSON.parse(localStorage.getItem('scrito_ai')||'{}')}catch(e){return{}}};
 const aiCfgSave=()=>{try{localStorage.setItem('scrito_ai',JSON.stringify({url:$('#aiUrl').value.trim(),key:$('#aiKey').value.trim(),model:$('#aiModel').value.trim(),type:$('#aiType').value}))}catch(e){}};
 {const c=aiCfgGet();if(c.url)$('#aiUrl').value=c.url;if(c.key)$('#aiKey').value=c.key;if(c.model)$('#aiModel').value=c.model;if(c.type)$('#aiType').value=c.type;if(!c.url)$('#aiCfg').open=true}
-['#aiUrl','#aiKey','#aiModel','#aiType'].forEach(id=>$(id).addEventListener('change',aiCfgSave));
+['#aiUrl','#aiKey','#aiModel','#aiType'].forEach(id=>$(id).addEventListener('change',()=>{aiCfgSave();AI.det=null}));
 const aiBase=()=>$('#aiUrl').value.trim().replace(/\/+$/,'').replace(/\/(api\/chat|api\/generate|v1\/chat\/completions|v1)$/,'');
 const aiHeaders=()=>{const k=$('#aiKey').value.trim(),h={'Content-Type':'application/json'};if(k){h.Authorization='Bearer '+k;h['X-API-Key']=k}return h};
 const inClaude=()=>/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)||location.origin==='null';
 function aiErr(e,res){if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la API Key.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';return'La IA respondió con un error '+res.status+'.'}
   if(e&&e.name==='AbortError')return'Parado.';
   if(inClaude())return'Desde la app de claude.ai no se puede conectar con tu IA. Abre Scrito en drac311.github.io/scrito (tus letras y textos se pasan con la copia de seguridad, en Guardados).';
-  return'No se pudo conectar con tu IA. Comprueba la URL y la clave, que easytyga siga en marcha y, si usas Ollama, que esté arrancado con OLLAMA_ORIGINS=*.'}
-$('#aiTest').onclick=e=>withBusy(e.target,async()=>{aiCfgSave();const b=aiBase();if(!b){$('#aiTestInfo').textContent='Pon la URL.';return}let res;
-  try{res=await fetch(b+($('#aiType').value==='ollama'?'/api/tags':'/v1/models'),{headers:aiHeaders()});if(!res.ok){$('#aiTestInfo').textContent=aiErr(null,res);return}
-    const j=await res.json(),ms=(j.models||j.data||[]).map(m=>m.name||m.model||m.id).filter(Boolean);$('#aiModels').innerHTML=ms.map(m=>`<option value="${esc(m)}">`).join('');
-    if(ms.length&&!$('#aiModel').value){$('#aiModel').value=ms[0];aiCfgSave()}$('#aiTestInfo').textContent=ms.length?`Conectado. Modelos: ${ms.slice(0,6).join(', ')}${ms.length>6?'…':''}`:'Conectado.'}
-  catch(err){$('#aiTestInfo').textContent=aiErr(err)}});
+  return'No se pudo conectar con tu IA. Comprueba la URL y la clave, que easytyga siga en marcha y, si usas Ollama, que esté arrancado con OLLAMA_ORIGINS=* (o que llama-server esté en marcha).'}
+/* detecta si al otro lado hay Ollama o llama.cpp/OpenAI y qué modelos tiene */
+async function aiDetect(force){const b=aiBase(),want=$('#aiType').value;if(!force&&AI.det&&AI.det.b===b&&(want==='auto'||AI.det.type===want))return AI.det;
+  const tries=want==='auto'?['ollama','openai']:[want];let last=null;
+  for(const t of tries){let res;try{res=await fetch(b+(t==='ollama'?'/api/tags':'/v1/models'),{headers:aiHeaders()})}catch(e){last={err:e};continue}
+    if(!res.ok){last={res};continue}let j;try{j=await res.json()}catch(e){last={res};continue}
+    if(t==='ollama'&&!Array.isArray(j.models)){last={res};continue}
+    const ms=(j.models||j.data||[]).map(m=>m.name||m.model||m.id).filter(Boolean);AI.det={b,type:t,ms};return AI.det}
+  const err=new Error(aiErr(last&&last.err,last&&last.res));err.shown=1;throw err}
+function aiUseModels(d){$('#aiModels').innerHTML=d.ms.map(m=>`<option value="${esc(m)}">`).join('');const cur=$('#aiModel').value.trim();if(d.ms.length&&(!cur||!d.ms.includes(cur))){$('#aiModel').value=d.ms[0];aiCfgSave()}}
+$('#aiTest').onclick=e=>withBusy(e.target,async()=>{aiCfgSave();if(!aiBase()){$('#aiTestInfo').textContent='Pon la URL.';return}
+  try{const d=await aiDetect(true);aiUseModels(d);$('#aiTestInfo').textContent=`Conectado con ${d.type==='ollama'?'Ollama':'llama.cpp / OpenAI'}. ${d.ms.length?'Modelo: '+$('#aiModel').value+(d.ms.length>1?` (hay ${d.ms.length})`:''):''}`}
+  catch(err){$('#aiTestInfo').textContent=err.shown?err.message:aiErr(err)}});
 /* tarea: texto del PDF + imágenes de cada página o foto (lado mayor 1600 px) */
 async function aiPrep(){const imgs=[];let text='';const toJpg=(src,w,h)=>{const k=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.85).split(',')[1]};
   for(const f of AI.files){if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){await loadScript(LIB.pdfjs);pdfjsLib.GlobalWorkerOptions.workerSrc=LIB.pdfw;const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
@@ -1467,7 +1474,7 @@ Reglas: no copies los enunciados; cada ejercicio va con (Activity: respuesta) y,
 
 ${guide}`}
 function aiClean(t){t=t.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/^```[a-z]*\s*|```\s*$/gim,'').trim();t=t.replace(/^(aquí tienes|claro|por supuesto)[^\n]*\n+/i,'');return t.trim()}
-async function aiCall(sys,user,imgs,onText){const type=$('#aiType').value,model=$('#aiModel').value.trim(),b=aiBase();AI.ctl=new AbortController();let body,url;
+async function aiCall(sys,user,imgs,onText){const d=await aiDetect();if(!$('#aiModel').value.trim())aiUseModels(d);const type=d.type,model=$('#aiModel').value.trim()||'local',b=aiBase();AI.ctl=new AbortController();let body,url;
   if(type==='ollama'){url=b+'/api/chat';body={model,stream:true,messages:[{role:'system',content:sys},{role:'user',content:user,...(imgs.length?{images:imgs}:{})}],options:{temperature:.3}}}
   else{url=b+'/v1/chat/completions';body={model,stream:true,temperature:.3,messages:[{role:'system',content:sys},{role:'user',content:[{type:'text',text:user},...imgs.map(d=>({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+d}}))]}]}}
   const res=await fetch(url,{method:'POST',headers:aiHeaders(),body:JSON.stringify(body),signal:AI.ctl.signal});if(!res.ok){const err=new Error(aiErr(null,res));err.shown=1;throw err}
@@ -1477,7 +1484,7 @@ async function aiCall(sys,user,imgs,onText){const type=$('#aiType').value,model=
   return out}
 $('#aiFile').addEventListener('change',e=>{AI.files=[...e.target.files];e.target.value='';$('#aiFiles').textContent=AI.files.length?AI.files.map(f=>f.name).join(', '):'';$('#aiGo').disabled=!AI.files.length});
 $('#aiStop').onclick=()=>{AI.ctl&&AI.ctl.abort()};
-$('#aiGo').onclick=async e=>{const btn=e.target;aiCfgSave();if(!aiBase()||!$('#aiModel').value.trim()){$('#aiCfg').open=true;$('#aiInfo').textContent='Rellena la URL, la clave y el modelo de tu IA.';return}
+$('#aiGo').onclick=async e=>{const btn=e.target;aiCfgSave();if(!aiBase()){$('#aiCfg').open=true;$('#aiInfo').textContent='Rellena la URL y la clave de tu IA.';return}
   btn.disabled=true;$('#aiStop').classList.remove('hide');const out=$('#aiOut');out.classList.remove('hide');out.textContent='';
   try{$('#aiInfo').textContent='Leyendo la tarea…';const{text,imgs}=await aiPrep();
     $('#aiInfo').textContent=`Tu IA está resolviendo la tarea (${imgs.length} ${imgs.length===1?'imagen':'imágenes'})…`;
