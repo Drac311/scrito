@@ -199,6 +199,7 @@ echo  Cargando !MODEL! en Ollama ^(puede tardar un poco la primera vez^)...
 curl -s http://localhost:11434/api/generate -d "{\"model\":\"!MODEL!\",\"keep_alive\":\"60m\"}" >nul 2>&1
 set "TARGET=http://localhost:11434"
 set "SERVER=Ollama"
+set "BACK_HEALTH=http://127.0.0.1:11434/api/version"
 set "SHOWNAME=!MODEL!"
 goto tunel
 
@@ -270,20 +271,15 @@ if defined MMPROJ (
 )
 echo.
 echo  Arrancando llama-server con !SHOWNAME!...
-start "llama-server (no cierres esta ventana)" /min "!LS!" -m "!MODEL!" !VISION! --host 127.0.0.1 --port 8080 -c 16384 -ngl 99 --jinja
-set /a tries=0
-:esperaLlama
-timeout /t 2 /nobreak >nul
-curl -s -f http://127.0.0.1:8080/health >nul 2>&1
+set "SERVER=llama-server"
+set "BACK_HEALTH=http://127.0.0.1:8080/health"
+call :arrancarLlama
 if errorlevel 1 (
-  set /a tries+=1
-  if !tries! lss 90 goto esperaLlama
   echo  llama-server no arranca. Mira su ventana para ver el error.
   pause
   exit /b 1
 )
 set "TARGET=http://127.0.0.1:8080"
-set "SERVER=llama-server"
 goto tunel
 
 rem =====================================================================
@@ -296,15 +292,9 @@ set "PUERTA_PID=%CFGDIR%\puerta.pid"
 set "PUERTA_PORT=8787"
 set "BATF=%~f0"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(Get-Content -LiteralPath $env:BATF -Raw) -split ('#JS'+'-START#'); [IO.File]::WriteAllText($env:PUERTA, $s[1])"
-if exist "%PUERTA_PID%" for /f %%i in ('type "%PUERTA_PID%"') do taskkill /f /pid %%i >nul 2>&1
-start "Cola de Scrito (no cierres esta ventana)" /min "!NODE!" "%PUERTA%"
-set /a tries=0
-:esperaPuerta
-timeout /t 1 /nobreak >nul
-curl -s -f http://127.0.0.1:8787/scrito/ping >nul 2>&1
+set "BACK_TARGET=!TARGET!"
+call :arrancarPuerta
 if errorlevel 1 (
-  set /a tries+=1
-  if !tries! lss 15 goto esperaPuerta
   echo  La cola de turnos no arranca. Mira su ventana para ver el error.
   pause
   exit /b 1
@@ -314,25 +304,8 @@ echo.
 echo  Abriendo el tunel de ngrok...
 set "POL=%TEMP%\scrito-ngrok-policy.yml"
 call :escribirPolitica
-taskkill /f /im ngrok.exe >nul 2>&1
 set "HOSTH=!TARGET:http://=!"
-set "URLARG="
-if defined NGROK_URL set "URLARG=--url=!NGROK_URL!"
-start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! !URLARG! --traffic-policy-file "%POL%"
-call :urlNgrok
-if not defined URL if defined URLARG (
-  taskkill /f /im ngrok.exe >nul 2>&1
-  start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! --traffic-policy-file "%POL%"
-  call :urlNgrok
-)
-set "PROTEGIDO=1"
-if not defined URL (
-  echo  ngrok no acepta la proteccion con clave en tu cuenta; lo abro sin ella.
-  taskkill /f /im ngrok.exe >nul 2>&1
-  start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! !URLARG!
-  set "PROTEGIDO="
-  call :urlNgrok
-)
+call :arrancarNgrok
 if not defined URL (
   echo  ngrok no arranca. Mira su ventana para ver el error.
   pause
@@ -359,13 +332,141 @@ echo.
 if defined PROTEGIDO (start "" "https://drac311.github.io/scrito/?ai=!URL!&k=!SCRITO_KEY!#foto") else (start "" "https://drac311.github.io/scrito/?ai=!URL!#foto")
 echo  Si varias personas piden tareas a la vez, van por turnos.
 echo  Deja esta ventana abierta mientras uses Scrito.
-echo  Cuando acabes, pulsa una tecla aqui para apagarlo todo.
-pause >nul
+echo.
+echo  Esta ventana vigila que todo siga abierto:
+echo    - si algo se cierra o deja de responder, lo vuelve a abrir solo;
+echo    - tras 20 minutos sin que nadie lo use, lo reinicia todo para que no se quede colgado;
+echo    - mientras este abierta, el PC no se suspende.
+echo  Cuando acabes, pulsa A aqui para apagarlo todo.
+echo.
+call :despierto
+set /a IDLE_MAX=1200
+:vigilar
+choice /c AX /n /t 30 /d X >nul
+if errorlevel 2 goto vigilarRevisa
+goto apagar
+:vigilarRevisa
+set "PING="
+for /f "tokens=1,2" %%a in ('powershell -NoProfile -Command "try{$p=Invoke-RestMethod http://127.0.0.1:8787/scrito/ping -TimeoutSec 8; ''+$p.idle+' '+($p.trabajando+$p.cola)}catch{}" 2^>nul') do (set "PING=%%a" & set "BUSY=%%b")
+if not defined PING (
+  echo  [!time:~0,5!] La cola no responde: la vuelvo a abrir.
+  call :arrancarPuerta
+  goto vigilar
+)
+if "!BUSY!"=="0" (
+  curl -s -f -m 15 !BACK_HEALTH! >nul 2>&1
+  if errorlevel 1 (
+    echo  [!time:~0,5!] !SERVER! no responde: lo reinicio.
+    call :arrancarIA
+    goto vigilar
+  )
+)
+call :ngrokVivo
+if not defined NGV (
+  echo  [!time:~0,5!] El tunel de ngrok se ha caido: lo vuelvo a abrir.
+  call :arrancarNgrok
+  if defined URL set "NGROK_URL=!URL!"
+  goto vigilar
+)
+if "!BUSY!"=="0" if !PING! geq !IDLE_MAX! (
+  echo  [!time:~0,5!] 20 minutos sin actividad: reinicio todo para que siga fresco...
+  call :arrancarIA
+  call :arrancarPuerta
+  call :arrancarNgrok
+  if defined URL set "NGROK_URL=!URL!"
+  if defined URL (echo  [!time:~0,5!] Listo otra vez. Misma URL y misma clave.) else (echo  [!time:~0,5!] ngrok no ha vuelto; lo intento en el siguiente repaso.)
+)
+goto vigilar
+
+:apagar
 taskkill /f /im ngrok.exe >nul 2>&1
 taskkill /f /im llama-server.exe >nul 2>&1
 if exist "%PUERTA_PID%" for /f %%i in ('type "%PUERTA_PID%"') do taskkill /f /pid %%i >nul 2>&1
+if exist "%CFGDIR%\despierto.pid" for /f %%i in ('type "%CFGDIR%\despierto.pid"') do taskkill /f /pid %%i >nul 2>&1
 echo  Apagado.
 timeout /t 2 /nobreak >nul
+exit /b 0
+
+rem =====================================================================
+rem  Piezas que se pueden volver a arrancar (las usa la vigilancia)
+rem =====================================================================
+:arrancarIA
+if "!SERVER!"=="Ollama" (call :arrancarOllama) else (call :arrancarLlama)
+exit /b
+
+:arrancarOllama
+taskkill /f /im "ollama app.exe" >nul 2>&1
+taskkill /f /im ollama.exe >nul 2>&1
+timeout /t 2 /nobreak >nul
+start "Ollama (no cierres esta ventana)" /min cmd /c "set OLLAMA_ORIGINS=*&& ollama serve"
+set /a tries=0
+call :esperaOllama
+curl -s http://localhost:11434/api/generate -d "{\"model\":\"!MODEL!\",\"keep_alive\":\"60m\"}" >nul 2>&1
+exit /b 0
+
+:arrancarLlama
+taskkill /f /im llama-server.exe >nul 2>&1
+timeout /t 1 /nobreak >nul
+start "llama-server (no cierres esta ventana)" /min "!LS!" -m "!MODEL!" !VISION! --host 127.0.0.1 --port 8080 -c 16384 -ngl 99 --jinja
+set /a tries=0
+:esperaLlama
+timeout /t 2 /nobreak >nul
+curl -s -f http://127.0.0.1:8080/health >nul 2>&1
+if not errorlevel 1 exit /b 0
+set /a tries+=1
+if !tries! lss 90 goto esperaLlama
+exit /b 1
+
+:arrancarPuerta
+if exist "%PUERTA_PID%" for /f %%i in ('type "%PUERTA_PID%"') do taskkill /f /pid %%i >nul 2>&1
+set "TARGET=!BACK_TARGET!"
+start "Cola de Scrito (no cierres esta ventana)" /min "!NODE!" "%PUERTA%"
+set "TARGET=http://127.0.0.1:8787"
+set /a tries=0
+:esperaPuerta
+timeout /t 1 /nobreak >nul
+curl -s -f http://127.0.0.1:8787/scrito/ping >nul 2>&1
+if not errorlevel 1 exit /b 0
+set /a tries+=1
+if !tries! lss 15 goto esperaPuerta
+exit /b 1
+
+:arrancarNgrok
+rem Primero con la direccion de siempre y la proteccion con clave; si la cuenta no lo admite, sin ellas
+taskkill /f /im ngrok.exe >nul 2>&1
+set "URLARG="
+if defined NGROK_URL set "URLARG=--url=!NGROK_URL!"
+start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! !URLARG! --traffic-policy-file "%POL%"
+call :urlNgrok
+if not defined URL if defined URLARG (
+  taskkill /f /im ngrok.exe >nul 2>&1
+  start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! --traffic-policy-file "%POL%"
+  call :urlNgrok
+)
+set "PROTEGIDO=1"
+if not defined URL (
+  echo  ngrok no acepta la proteccion con clave en tu cuenta; lo abro sin ella.
+  taskkill /f /im ngrok.exe >nul 2>&1
+  start "ngrok (no cierres esta ventana)" /min "!NG!" http !TARGET! --host-header=!HOSTH! !URLARG!
+  set "PROTEGIDO="
+  call :urlNgrok
+)
+exit /b 0
+
+:ngrokVivo
+rem El tunel esta vivo si ngrok tiene la URL y, desde fuera, contesta (OPTIONS no cuenta como actividad)
+set "NGV="
+set "NGC="
+tasklist /fi "imagename eq ngrok.exe" 2>nul | find /i "ngrok.exe" >nul || exit /b 0
+for /f %%c in ('curl -s -o nul -m 15 -w "%%{http_code}" -X OPTIONS -H "ngrok-skip-browser-warning: 1" -H "Origin: https://drac311.github.io" "!NGROK_URL!/v1/models" 2^>nul') do set "NGC=%%c"
+if "!NGC!"=="204" set "NGV=1"
+if "!NGC!"=="200" set "NGV=1"
+exit /b 0
+
+:despierto
+rem Mientras la ventana este abierta, Windows no se suspende (se quita al apagar)
+if exist "%CFGDIR%\despierto.pid" for /f %%i in ('type "%CFGDIR%\despierto.pid"') do taskkill /f /pid %%i >nul 2>&1
+start "" /min powershell -NoProfile -WindowStyle Hidden -EncodedCommand JABzAGkAZwA9ACcAWwBEAGwAbABJAG0AcABvAHIAdAAoACIAawBlAHIAbgBlAGwAMwAyAC4AZABsAGwAIgApAF0AIABwAHUAYgBsAGkAYwAgAHMAdABhAHQAaQBjACAAZQB4AHQAZQByAG4AIAB1AGkAbgB0ACAAUwBlAHQAVABoAHIAZQBhAGQARQB4AGUAYwB1AHQAaQBvAG4AUwB0AGEAdABlACgAdQBpAG4AdAAgAGYAKQA7ACcACgAkAGsAPQBBAGQAZAAtAFQAeQBwAGUAIAAtAE0AZQBtAGIAZQByAEQAZQBmAGkAbgBpAHQAaQBvAG4AIAAkAHMAaQBnACAALQBOAGEAbQBlACAARABlAHMAcABpAGUAcgB0AG8AIAAtAE4AYQBtAGUAcwBwAGEAYwBlACAAUwBjAHIAaQB0AG8AIAAtAFAAYQBzAHMAVABoAHIAdQAKAFMAZQB0AC0AQwBvAG4AdABlAG4AdAAgAC0ATABpAHQAZQByAGEAbABQAGEAdABoACAAKABKAG8AaQBuAC0AUABhAHQAaAAgACQAZQBuAHYAOgBDAEYARwBEAEkAUgAgACcAZABlAHMAcABpAGUAcgB0AG8ALgBwAGkAZAAnACkAIAAtAFYAYQBsAHUAZQAgACQAUABJAEQACgB3AGgAaQBsAGUAKAAkAHQAcgB1AGUAKQB7ACAAWwB2AG8AaQBkAF0AJABrADoAOgBTAGUAdABUAGgAcgBlAGEAZABFAHgAZQBjAHUAdABpAG8AbgBTAHQAYQB0AGUAKAAwAHgAOAAwADAAMAAwADAAMAAxACkAOwAgAFMAdABhAHIAdAAtAFMAbABlAGUAcAAgAC0AUwBlAGMAbwBuAGQAcwAgADUAMAAgAH0A
 exit /b 0
 
 rem =====================================================================
@@ -735,20 +836,21 @@ async function scritoApi(req, res, u) {
 
 /* ---------- cola de turnos ---------- */
 const queue = []; let running = 0, served = 0;
+let lastAct = Date.now(); // última vez que alguien la usó (la vigilancia del .bat reinicia tras 20 min sin uso)
 function positions() { queue.forEach((j, i) => j.tell(i + 1)); }
 function next() {
-  while (running < PARALLEL && queue.length) { const j = queue.shift(); running++; positions(); j.go(() => { running--; served++; next(); }); }
+  while (running < PARALLEL && queue.length) { const j = queue.shift(); running++; positions(); j.go(() => { running--; served++; lastAct = Date.now(); next(); }); }
 }
 
 const server = http.createServer(async (req, res) => {
   cors(res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-  if (req.url === '/scrito/ping') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true, cola: queue.length, trabajando: running })); }
+  if (req.url === '/scrito/ping') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true, cola: queue.length, trabajando: running, idle: (running || queue.length) ? 0 : Math.floor((Date.now() - lastAct) / 1000) })); }
   const ip = ipOf(req), until = blocked(ip);
   if (lockdown > Date.now() && !trusted.has(ip)) return send(res, 429, 'Ahora mismo no se aceptan conexiones nuevas. Prueba más tarde.');
   if (until) { res.setHeader('Retry-After', Math.ceil((until - Date.now()) / 1000)); return send(res, 429, 'Demasiados intentos con una clave incorrecta. Espera media hora.'); }
   if (!keyOk(req)) { fail(ip); return setTimeout(() => send(res, 401, 'Clave incorrecta'), 800); } // la espera frena a quien prueba claves
-  fails.delete(ip); trusted.set(ip, Date.now());
+  fails.delete(ip); trusted.set(ip, Date.now()); lastAct = Date.now();
   const u0 = new URL(req.url, 'http://x'); if (u0.pathname.startsWith('/scrito/')) return scritoApi(req, res, u0);
   const hdr = { 'content-type': req.headers['content-type'] || 'application/json', accept: req.headers['accept'] || '*/*' };
 
