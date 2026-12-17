@@ -168,20 +168,21 @@ async function scritoApi(req, res, u) {
 
 /* ---------- cola de turnos ---------- */
 const queue = []; let running = 0, served = 0;
+let lastAct = Date.now(); // última vez que alguien la usó (la vigilancia del .bat reinicia tras 20 min sin uso)
 function positions() { queue.forEach((j, i) => j.tell(i + 1)); }
 function next() {
-  while (running < PARALLEL && queue.length) { const j = queue.shift(); running++; positions(); j.go(() => { running--; served++; next(); }); }
+  while (running < PARALLEL && queue.length) { const j = queue.shift(); running++; positions(); j.go(() => { running--; served++; lastAct = Date.now(); next(); }); }
 }
 
 const server = http.createServer(async (req, res) => {
   cors(res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-  if (req.url === '/scrito/ping') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true, cola: queue.length, trabajando: running })); }
+  if (req.url === '/scrito/ping') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true, cola: queue.length, trabajando: running, idle: (running || queue.length) ? 0 : Math.floor((Date.now() - lastAct) / 1000) })); }
   const ip = ipOf(req), until = blocked(ip);
   if (lockdown > Date.now() && !trusted.has(ip)) return send(res, 429, 'Ahora mismo no se aceptan conexiones nuevas. Prueba más tarde.');
   if (until) { res.setHeader('Retry-After', Math.ceil((until - Date.now()) / 1000)); return send(res, 429, 'Demasiados intentos con una clave incorrecta. Espera media hora.'); }
   if (!keyOk(req)) { fail(ip); return setTimeout(() => send(res, 401, 'Clave incorrecta'), 800); } // la espera frena a quien prueba claves
-  fails.delete(ip); trusted.set(ip, Date.now());
+  fails.delete(ip); trusted.set(ip, Date.now()); lastAct = Date.now();
   const u0 = new URL(req.url, 'http://x'); if (u0.pathname.startsWith('/scrito/')) return scritoApi(req, res, u0);
   const hdr = { 'content-type': req.headers['content-type'] || 'application/json', accept: req.headers['accept'] || '*/*' };
 
