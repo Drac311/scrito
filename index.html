@@ -142,10 +142,14 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           <label class="f"><b>Clave</b><input type="password" id="aiKey" placeholder="sk_…" autocomplete="off" spellcheck="false"></label>
           <div class="two">
             <label class="f"><b>Modelo</b><input type="text" id="aiModel" list="aiModels" placeholder="se rellena solo" autocomplete="off" spellcheck="false"><datalist id="aiModels"></datalist></label>
-            <label class="f"><b>Tipo</b><select id="aiType"><option value="auto">Automático</option><option value="ollama">Ollama</option><option value="openai">llama.cpp / compatible con OpenAI</option></select></label>
+            <label class="f"><b>Tipo</b><select id="aiType"><option value="auto">Automático</option><option value="ollama">Ollama</option><option value="openai">llama.cpp / compatible con OpenAI</option><option value="local">En este dispositivo (sin PC)</option></select></label>
           </div>
-          <div class="row"><button class="btn sm" id="aiTest">Probar conexión</button><span class="note" id="aiTestInfo"></span></div>
-          <p class="note">Para leer fotos y PDF escaneados el modelo tiene que ver imágenes (por ejemplo qwen2.5vl, gemma3 o llava). La clave solo se guarda en este navegador. El tipo (Ollama o llama.cpp) y el modelo se detectan solos. En Windows, el archivo «Abrir IA para Scrito.bat» del repositorio lo arranca todo con ngrok y abre Scrito ya conectado.</p>
+          <div id="aiLocBox" class="hide">
+            <label class="f"><b>Modelo de este dispositivo</b><select id="aiLocal"></select></label>
+            <p class="note" id="aiLocNote"></p>
+          </div>
+          <div class="row"><button class="btn sm" id="aiTest">Probar conexión</button><button class="btn sm hide" id="aiLocDel">Borrar el modelo descargado</button><span class="note" id="aiTestInfo"></span></div>
+          <p class="note">Para leer fotos y PDF escaneados el modelo tiene que ver imágenes (por ejemplo qwen2.5vl, gemma3 o llava). La clave solo se guarda en este navegador. El tipo (Ollama o llama.cpp) y el modelo se detectan solos. Con «En este dispositivo» no hace falta el PC: un modelo pequeño funciona dentro del navegador (se descarga una vez y luego va sin internet; solo desde drac311.github.io/scrito). En Windows, el archivo «Abrir IA para Scrito.bat» del repositorio lo arranca todo con ngrok y abre Scrito ya conectado.</p>
         </details>
       </div>
       <div class="card" id="fTextCard">
@@ -1168,9 +1172,9 @@ function scAiApply(){if(!SCAI.txt)return{n:0,ok:0};const L=scAiLines();let n=0,o
 function scAiReport(r,extra){$('#scInfo').textContent=r.n?`Tu IA ha leído la hoja: ${r.n} letras colocadas, ${r.ok} seguras (azul) y ${r.n-r.ok} dudosas (naranja). Toca cualquiera para corregirla.${extra||''}`:'No se ha podido repartir el texto entre las letras. Revisa lo que ha leído tu IA, los márgenes o la sensibilidad.'}
 $('#scAiStop').onclick=()=>{AI.ctl&&AI.ctl.abort()};
 $('#scAi').onclick=async e=>{const btn=e.target;if(!SC.comps){toast('Sube primero la foto.');return}aiCfgSave();
-  if(!aiBase()){toast('Conecta primero tu IA: en Foto → Resolver una tarea con tu IA → Ajustes de la IA.',5000);return}
+  if(!aiReady()){toast('Conecta primero tu IA: en Foto → Resolver una tarea con tu IA → Conexión con tu IA (o elige «En este dispositivo»).',5000);return}
   const L=scAiLines();if(!L.length){$('#scInfo').textContent='No se ha encontrado ningún renglón escrito. Revisa los márgenes o la sensibilidad.';return}
-  btn.disabled=true;$('#scAuto').disabled=true;$('#scAiStop').classList.remove('hide');const out=[],G=6;
+  btn.disabled=true;$('#scAuto').disabled=true;$('#scAiStop').classList.remove('hide');const out=[],G=aiIsLocal()?3:6;AI.onProgress=t=>{$('#scInfo').textContent=t};
   const sys='Transcribes apuntes escritos a mano en español. Copias exactamente lo que está escrito, letra por letra, sin corregir nada.';
   try{for(let a=0;a<L.length;a+=G){const grp=L.slice(a,a+G),img=scAiStrip(grp,a),busy=`Tu IA está leyendo los renglones ${a+1}–${a+grp.length} de ${L.length}…`;$('#scInfo').textContent=busy;
       AI.onQueue=pos=>{$('#scInfo').textContent=pos>0?`En la cola de tu IA: ${pos===1?'eres el siguiente':`hay ${pos-1} delante`}…`:busy};
@@ -1178,13 +1182,13 @@ $('#scAi').onclick=async e=>{const btn=e.target;if(!SC.comps){toast('Sube primer
 Copia lo escrito en cada franja letra por letra: respeta mayúsculas, tildes, ñ, números y signos. No corrijas faltas, no completes palabras cortadas y no añadas nada. Si una letra no se entiende, pon ? en su lugar. Si una franja no tiene texto, déjala vacía.
 Responde solo con una línea por franja, con este formato:
 ${grp.map((_,k)=>`${a+k+1}|texto`).join('\n')}`;
-      let raw;try{raw=await aiCall(sys,user,[img],()=>{},.1)}catch(err){if(err.noimg){const e2=new Error('Tu modelo se ha abierto sin la parte que le deja ver imágenes (el archivo mmproj). Cierra la IA y vuelve a abrir «Abrir IA para Scrito.bat», o elige un modelo que vea imágenes.');e2.shown=1;throw e2}throw err}
+      let raw;try{raw=await aiCall(sys,user,[img],()=>{},.1)}catch(err){if(err.noimg){const e2=new Error(aiIsLocal()?'Ese modelo de este dispositivo no ve fotos. Elige Qwen3.5 2B en «Conexión con tu IA».':'Tu modelo se ha abierto sin la parte que le deja ver imágenes (el archivo mmproj). Cierra la IA y vuelve a abrir «Abrir IA para Scrito.bat», o elige un modelo que vea imágenes.');e2.shown=1;throw e2}throw err}
       raw=raw.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/```[a-z]*/gi,'');const got={};for(const ln of raw.split('\n')){const mm=ln.match(/^\s*\**\s*(\d{1,3})\s*\**\s*[|:.)\-–]\s?(.*)$/);if(mm)got[+mm[1]]=mm[2].replace(/^\s*"|"\s*$/g,'').trim()}
       for(let k=0;k<grp.length;k++)out[a+k]=got[a+k+1]||'';
       SCAI.txt=out.slice();scAiApply()}
     $('#scAiTxt').value=SCAI.txt.join('\n');$('#scAiBox').classList.remove('hide');scAiReport(scAiApply())}
   catch(err){if(out.length){SCAI.txt=out.slice();$('#scAiTxt').value=SCAI.txt.join('\n');$('#scAiBox').classList.remove('hide');scAiReport(scAiApply(),' (Se paró antes de acabar.)')}else $('#scInfo').textContent=err.shown?err.message:aiErr(err)}
-  finally{btn.disabled=false;$('#scAuto').disabled=false;$('#scAiStop').classList.add('hide');AI.ctl=null;AI.onQueue=null}};
+  finally{btn.disabled=false;$('#scAuto').disabled=false;$('#scAiStop').classList.add('hide');AI.ctl=null;AI.onQueue=null;AI.onProgress=null}};
 $('#scAiRe').onclick=()=>{SCAI.txt=$('#scAiTxt').value.split('\n');scAiReport(scAiApply())};
 /* márgenes del cuaderno */
 function scMgSet(m){SC.mg=m;$('#scMgClear').classList.toggle('hide',!m);if(m){S.opts.scMg=[m.x0/SC.W,m.y0/SC.H,m.x1/SC.W,m.y1/SC.H];saveOpts()}scDraw()}
@@ -1523,15 +1527,66 @@ $('#fPdf').onclick=e=>withBusy(e.target,async()=>{if(!P.rc)return;await loadScri
 /* ================= resolver tareas con la IA del usuario (Ollama o llama.cpp a través de ngrok u otro túnel) ================= */
 const AI={files:[],ctl:null};
 const aiCfgGet=()=>{try{return JSON.parse(localStorage.getItem('scrito_ai')||'{}')}catch(e){return{}}};
-const aiCfgSave=()=>{try{localStorage.setItem('scrito_ai',JSON.stringify({url:$('#aiUrl').value.trim(),key:$('#aiKey').value.trim(),model:$('#aiModel').value.trim(),type:$('#aiType').value}))}catch(e){}};
+/* en GitHub Pages, un service worker mínimo aísla la página para que los modelos del dispositivo usen varios hilos */
+try{if('serviceWorker' in navigator&&isSecureContext&&/github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname))navigator.serviceWorker.register('sw.js').then(()=>{if(self.crossOriginIsolated||sessionStorage.getItem('scrito_coi'))return;sessionStorage.setItem('scrito_coi','1');
+  if(navigator.serviceWorker.controller)location.reload();else navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true})}).catch(()=>{})}catch(e){}
+/* ---- modelos pequeños en este mismo dispositivo: llama.cpp dentro del navegador (wllama), con WebGPU si hay ---- */
+const WL='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/';
+const LOCALM=[
+  {id:'qwen3.5-2b',name:'Qwen3.5 2B',repo:'unsloth/Qwen3.5-2B-GGUF',file:'Qwen3.5-2B-Q4_K_M.gguf',mmproj:'mmproj-F16.gguf',mb:1281,mmMb:668,ram:'unos 2 GB de RAM (2,5 GB con fotos)',desc:'El más listo y lee fotos y PDF escaneados. La primera foto descarga 670 MB más.',vision:true},
+  {id:'qwen2.5-1.5b',name:'Qwen2.5 1.5B',repo:'Qwen/Qwen2.5-1.5B-Instruct-GGUF',file:'qwen2.5-1.5b-instruct-q4_k_m.gguf',mb:1117,ram:'unos 1,6 GB de RAM',desc:'Ligero y rápido. Solo texto (PDF con texto).'},
+  {id:'qwen2.5-math-1.5b',name:'Qwen2.5 Math 1.5B',repo:'bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF',file:'Qwen2.5-Math-1.5B-Instruct-Q4_K_M.gguf',mb:986,ram:'unos 1,5 GB de RAM',desc:'Matemáticas paso a paso. Solo texto; suele explicar en inglés.',math:true},
+  {id:'deepscaler-1.5b',name:'DeepScaleR 1.5B',repo:'bartowski/agentica-org_DeepScaleR-1.5B-Preview-GGUF',file:'agentica-org_DeepScaleR-1.5B-Preview-Q4_K_M.gguf',mb:1117,ram:'unos 1,6 GB de RAM',desc:'Matemáticas difíciles: piensa antes de responder (más lento). Solo texto.',math:true,think:true}];
+const LOC={w:null,id:null,vis:false,lib:null,cdn:null};
+const aiIsLocal=()=>$('#aiType').value==='local';
+const aiReady=()=>aiIsLocal()||!!aiBase();
+const locModel=()=>LOCALM.find(m=>m.id===$('#aiLocal').value)||LOCALM[0];
+const fmtMB=b=>b>=1e9?(b/1e9).toFixed(1).replace('.',',')+' GB':Math.round(b/1e6)+' MB';
+function aiLocFill(v){$('#aiLocal').innerHTML=LOCALM.map(m=>`<option value="${m.id}"${m.id===v?' selected':''}>${esc(m.name)} · ${fmtMB(m.mb*1e6)}</option>`).join('')}
+function aiLocUI(){const loc=aiIsLocal(),L=locModel();$('#aiLocBox').classList.toggle('hide',!loc);$('#aiLocDel').classList.toggle('hide',!loc);
+  for(const id of['#aiUrl','#aiKey','#aiModel'])$(id).closest('label').classList.toggle('hide',loc);
+  $('#aiTest').textContent=loc?'Descargar y probar':'Probar conexión';$('#aiLocNote').textContent=`${L.desc} Necesita ${L.ram}.`}
+async function wlLib(){if(inClaude())throw Object.assign(new Error('Desde claude.ai no se pueden descargar modelos. Abre Scrito en drac311.github.io/scrito.'),{shown:1});if(!LOC.lib){LOC.lib=await import(WL+'esm/index.js');LOC.cdn=(await import(WL+'esm/wasm-from-cdn.js')).default}return LOC.lib}
+const newWl=()=>new LOC.lib.Wllama(LOC.cdn,{logger:LOC.lib.LoggerWithoutDebug,suppressNativeLog:true,parallelDownloads:3});
+async function locEngine(L,vis,prog,signal){vis=!!(vis&&L.mmproj);if(LOC.id===L.id&&LOC.w&&(LOC.vis||!vis))return LOC.w;
+  if(LOC.w){try{await LOC.w.exit()}catch(e){}LOC.w=null;LOC.id=null}
+  prog('Preparando el modelo de este dispositivo…');await wlLib();const w=newWl();
+  await w.loadModelFromHF({repo:L.repo,file:L.file,...(vis?{mmprojFile:L.mmproj}:{})},{n_ctx:12288,image_max_tokens:256,signal,progressCallback:({loaded,total})=>prog(loaded<total?`Descargando ${L.name}${vis?' con la parte que ve fotos':''}: ${fmtMB(loaded)} de ${fmtMB(total)} (${Math.round(loaded/total*100)}%). Solo la primera vez.`:`Cargando ${L.name} en este dispositivo…`)});
+  LOC.w=w;LOC.id=L.id;LOC.vis=vis;return w}
+const b64ab=d=>{const s=atob(d),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a.buffer};
+async function locCall(sys,user,imgs,onText,temp){const L=locModel();AI.ctl=new AbortController();const sig=AI.ctl.signal;
+  if(imgs.length&&!L.vision){const err=new Error(`${L.name} no ve imágenes.`);err.shown=1;err.noimg=1;throw err}
+  const prog=t=>{if(AI.onProgress)AI.onProgress(t)};const w=await locEngine(L,imgs.length>0,prog,sig);
+  if(L.math)sys+='\nSi hay cuentas, resuélvelas paso a paso. Escribe en español.';
+  if(user.length>9000)user=user.slice(0,9000)+'\n[…]';
+  const content=imgs.length?[{type:'text',text:user},...imgs.map(d=>({type:'image',data:b64ab(d)}))]:user;
+  prog(`${L.name} está pensando en este dispositivo…`);let out='',think=0;
+  const stop=new AbortController(),fwd=()=>stop.abort();sig.addEventListener('abort',fwd);let looped=false;
+  try{const it=await w.createChatCompletion({messages:[{role:'system',content:sys},{role:'user',content}],stream:true,temperature:L.math?(L.think?.6:.3):temp,max_tokens:L.think?3500:1800,penalty_repeat:1.1,penalty_last_n:256,abortSignal:stop.signal,chat_template_kwargs:{enable_thinking:false}});
+    for await(const c of it){const d=c.choices&&c.choices[0]&&c.choices[0].delta||{};if(d.reasoning_content){if(!(think++%40))prog(`${L.name} está razonando… (los de matemáticas piensan antes de escribir)`)}
+      if(d.content){out+=d.content;onText(out);
+        /* si se pone a repetir lo mismo en bucle, se corta en la primera vuelta */
+        if(out.length>300){const tail=out.slice(-120),f=out.indexOf(tail);if(f>=0&&f<out.length-120){out=out.slice(0,f+120);looped=true;onText(out);stop.abort();break}}}}}
+  catch(e){if(!(looped||(stop.signal.aborted&&!sig.aborted)))throw e}finally{sig.removeEventListener('abort',fwd)}
+  return L.math?out.replace(/\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)/g,(_,a,b)=>a||b).replace(/\$\$?([^$]+?)\$\$?/g,'$1').replace(/\\boxed\{([^{}]+)\}/g,'$1').replace(/\\[dt]?frac\{([^{}]+)\}\{([^{}]+)\}/g,'$1/$2').replace(/\\cdot|\\times/g,'·').replace(/\\left|\\right/g,''):out}
+function locErr(e){const m=String(e&&e.message||e);if(e&&e.shown)return m;if(e&&(e.name==='AbortError'||/abort/i.test(e.name||'')))return'Parado.';
+  if(/kv_cache_full|context/i.test(m+(e&&e.type||'')))return'La tarea es demasiado larga para el modelo de este dispositivo. Prueba con menos páginas.';
+  if(/memory|OOM|allocate|RangeError/i.test(m))return'Este dispositivo no tiene memoria suficiente para ese modelo. Prueba con uno más pequeño.';
+  if(/space|quota/i.test(m))return'No hay espacio libre en el dispositivo para guardar el modelo.';
+  if(/fetch|network|download|Failed to|import/i.test(m))return'No se pudo descargar el modelo. Comprueba tu conexión (seguirá por donde iba).';
+  return'El modelo de este dispositivo ha fallado: '+m}
+$('#aiLocDel').onclick=e=>withBusy(e.target,async()=>{const L=locModel();if(!confirm(`¿Borrar ${L.name} de este dispositivo?`))return;if(LOC.id===L.id&&LOC.w){try{await LOC.w.exit()}catch(_){}LOC.w=null;LOC.id=null}
+  await wlLib();const cm=newWl().cacheManager;let n=0;for(const x of await cm.list()){const u=x.metadata&&x.metadata.originalURL||x.name;if(u.includes(L.file)||(L.mmproj&&u.includes(L.repo)&&u.includes(L.mmproj))){await cm.delete(x.name);n++}}
+  $('#aiTestInfo').textContent=n?`${L.name} borrado.`:'Ese modelo no estaba descargado.'});
+const aiCfgSave=()=>{try{localStorage.setItem('scrito_ai',JSON.stringify({url:$('#aiUrl').value.trim(),key:$('#aiKey').value.trim(),model:$('#aiModel').value.trim(),type:$('#aiType').value,local:$('#aiLocal').value}))}catch(e){}};
 /* el .bat abre Scrito con ?ai=URL&k=CLAVE: se guardan y se quitan de la dirección */
 try{const q=new URLSearchParams(location.search),u=q.get('ai'),k=q.get('k');if(u){const c=aiCfgGet();c.url=u;if(k)c.key=k;c.type=c.type||'auto';localStorage.setItem('scrito_ai',JSON.stringify(c));history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>toast('Conectado con tu IA: ya puedes subir la tarea.',4000),800)}}catch(e){}
-{const c=aiCfgGet();if(c.url)$('#aiUrl').value=c.url;if(c.key)$('#aiKey').value=c.key;if(c.model)$('#aiModel').value=c.model;if(c.type)$('#aiType').value=c.type;if(!c.url)$('#aiCfg').open=true}
-['#aiUrl','#aiKey','#aiModel','#aiType'].forEach(id=>$(id).addEventListener('change',()=>{aiCfgSave();AI.det=null}));
+{const c=aiCfgGet();aiLocFill(c.local);if(c.url)$('#aiUrl').value=c.url;if(c.key)$('#aiKey').value=c.key;if(c.model)$('#aiModel').value=c.model;if(c.type)$('#aiType').value=c.type;if(!c.url)$('#aiCfg').open=true}
+['#aiUrl','#aiKey','#aiModel','#aiType','#aiLocal'].forEach(id=>$(id).addEventListener('change',()=>{aiCfgSave();AI.det=null;aiLocUI()}));aiLocUI();
 const aiBase=()=>$('#aiUrl').value.trim().replace(/\/+$/,'').replace(/\/(api\/chat|api\/generate|v1\/chat\/completions|v1)$/,'');
 const aiHeaders=()=>{const k=$('#aiKey').value.trim(),h={'Content-Type':'application/json'};if(k)h.Authorization='Bearer '+k;if(/ngrok/i.test($('#aiUrl').value))h['ngrok-skip-browser-warning']='1';return h};
 const inClaude=()=>/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)||location.origin==='null';
-function aiErr(e,res){if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la clave.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';if(res.status===429)return'Demasiados intentos con una clave incorrecta: la IA no acepta más durante un rato. Revisa la clave y espera media hora.';if(res.status===503)return'La cola de la IA está llena. Prueba en unos minutos.';return'La IA respondió con un error '+res.status+'.'}
+function aiErr(e,res){if(aiIsLocal()&&!res)return locErr(e);if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la clave.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';if(res.status===429)return'Demasiados intentos con una clave incorrecta: la IA no acepta más durante un rato. Revisa la clave y espera media hora.';if(res.status===503)return'La cola de la IA está llena. Prueba en unos minutos.';return'La IA respondió con un error '+res.status+'.'}
   if(e&&e.name==='AbortError')return'Parado.';
   if(inClaude())return'Desde la app de claude.ai no se puede conectar con tu IA. Abre Scrito en drac311.github.io/scrito (tus letras y textos se pasan con la copia de seguridad, en Guardados).';
   return'No se pudo conectar con tu IA. Comprueba la URL y la clave, que la ventana de ngrok siga abierta y, si usas Ollama, que esté arrancado con OLLAMA_ORIGINS=* (o que llama-server esté en marcha).'}
@@ -1544,7 +1599,8 @@ async function aiDetect(force){const b=aiBase(),want=$('#aiType').value;if(!forc
     const ms=(j.models||j.data||[]).map(m=>m.name||m.model||m.id).filter(Boolean);AI.det={b,type:t,ms};return AI.det}
   const err=new Error(aiErr(last&&last.err,last&&last.res));err.shown=1;throw err}
 function aiUseModels(d){$('#aiModels').innerHTML=d.ms.map(m=>`<option value="${esc(m)}">`).join('');const cur=$('#aiModel').value.trim();if(d.ms.length&&(!cur||!d.ms.includes(cur))){$('#aiModel').value=d.ms[0];aiCfgSave()}}
-$('#aiTest').onclick=e=>withBusy(e.target,async()=>{aiCfgSave();if(!aiBase()){$('#aiTestInfo').textContent='Pon la URL.';return}
+$('#aiTest').onclick=e=>withBusy(e.target,async()=>{aiCfgSave();if(aiIsLocal()){const L=locModel();$('#aiTestInfo').textContent='Preparando…';AI.ctl=new AbortController();try{await locEngine(L,false,t=>$('#aiTestInfo').textContent=t,AI.ctl.signal);$('#aiTestInfo').textContent=`${L.name} listo en este dispositivo.`;aiLocUI()}catch(err){$('#aiTestInfo').textContent=locErr(err)}finally{AI.ctl=null}return}
+  if(!aiBase()){$('#aiTestInfo').textContent='Pon la URL.';return}
   try{const d=await aiDetect(true);aiUseModels(d);$('#aiTestInfo').textContent=`Conectado con ${d.type==='ollama'?'Ollama':'llama.cpp / OpenAI'}. ${d.ms.length?'Modelo: '+$('#aiModel').value+(d.ms.length>1?` (hay ${d.ms.length})`:''):''}`}
   catch(err){$('#aiTestInfo').textContent=err.shown?err.message:aiErr(err)}});
 /* tarea: texto del PDF + imágenes de cada página o foto (lado mayor 1600 px) */
@@ -1559,8 +1615,18 @@ function aiPrompt(){const guide=$('#gTxt').textContent.trim(),hint=$('#aiHint').
 Reglas: no copies los enunciados; cada ejercicio va con (Activity: respuesta) y, si la tarea numera los ejercicios, usa su número con (Activity_N: respuesta). No expliques lo que haces, no saludes y no añadas nada antes ni después. No uses markdown, ni asteriscos, ni bloques de código.${hint?`\nIndicaciones del alumno: ${hint}`:''}
 
 ${guide}`}
+/* versión corta de la guía para los modelos pequeños del dispositivo (con la larga se lían y repiten) */
+function aiPromptLocal(){const hint=$('#aiHint').value.trim();
+  return`Eres un alumno que hace los deberes en su cuaderno. Resuelve cada ejercicio de la tarea UNA sola vez, en orden, y para al terminar el último.
+Formato:
+- Cada ejercicio va en su línea: (Activity_N: respuesta), con el número N del ejercicio. No copies el enunciado.
+- Las cuentas van así: (Math: 3/4 + 1/4 = 1).
+- Escribe en español, con frases normales de alumno. Sin markdown, sin asteriscos, sin títulos y sin listas (salvo que el ejercicio pida enumerar). No expliques lo que haces ni saludes.
+Ejemplo:
+(Activity_1: (Math: 2/5 + 1/5 = 3/5))
+(Activity_2: La capital de Italia es Roma.)${hint?`\nIndicaciones del alumno: ${hint}`:''}`}
 function aiClean(t){t=t.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/^```[a-z]*\s*|```\s*$/gim,'').trim();t=t.replace(/^(aquí tienes|claro|por supuesto)[^\n]*\n+/i,'');return t.trim()}
-async function aiCall(sys,user,imgs,onText,temp=.3){const d=await aiDetect();if(!$('#aiModel').value.trim())aiUseModels(d);const type=d.type,model=$('#aiModel').value.trim()||'local',b=aiBase();AI.ctl=new AbortController();let body,url;
+async function aiCall(sys,user,imgs,onText,temp=.3){if(aiIsLocal())return locCall(sys,user,imgs,onText,temp);const d=await aiDetect();if(!$('#aiModel').value.trim())aiUseModels(d);const type=d.type,model=$('#aiModel').value.trim()||'local',b=aiBase();AI.ctl=new AbortController();let body,url;
   if(type==='ollama'){url=b+'/api/chat';body={model,stream:true,messages:[{role:'system',content:sys},{role:'user',content:user,...(imgs.length?{images:imgs}:{})}],options:{temperature:temp}}}
   else{url=b+'/v1/chat/completions';body={model,stream:true,temperature:temp,messages:[{role:'system',content:sys},{role:'user',content:[{type:'text',text:user},...imgs.map(d=>({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+d}}))]}]}}
   const res=await fetch(url,{method:'POST',headers:aiHeaders(),body:JSON.stringify(body),signal:AI.ctl.signal});if(!res.ok){let t='';try{t=await res.text()}catch(e){}const err=new Error(aiErr(null,res));err.shown=1;if(imgs.length&&/image|imagen|mmproj|vision|multimodal|multi-modal/i.test(t))err.noimg=1;throw err}
@@ -1570,13 +1636,14 @@ async function aiCall(sys,user,imgs,onText,temp=.3){const d=await aiDetect();if(
   return out}
 $('#aiFile').addEventListener('change',e=>{AI.files=[...e.target.files];e.target.value='';$('#aiFiles').textContent=AI.files.length?AI.files.map(f=>f.name).join(', '):'';$('#aiGo').disabled=!AI.files.length});
 $('#aiStop').onclick=()=>{AI.ctl&&AI.ctl.abort()};
-$('#aiGo').onclick=async e=>{const btn=e.target;aiCfgSave();if(!aiBase()){$('#aiCfg').open=true;$('#aiInfo').textContent='Rellena la URL y la clave de tu IA.';return}
+$('#aiGo').onclick=async e=>{const btn=e.target;aiCfgSave();if(!aiReady()){$('#aiCfg').open=true;$('#aiInfo').textContent='Rellena la URL y la clave de tu IA.';return}
   btn.disabled=true;$('#aiStop').classList.remove('hide');const out=$('#aiOut');out.classList.remove('hide');out.textContent='';
-  try{$('#aiInfo').textContent='Leyendo la tarea…';const{text,imgs}=await aiPrep();
+  AI.onProgress=t=>{$('#aiInfo').textContent=t};
+  try{$('#aiInfo').textContent='Leyendo la tarea…';const{text,imgs}=await aiPrep();if(aiIsLocal()&&text.trim().length>80)imgs.length=0; /* en el dispositivo, si el PDF trae texto, mejor sin imágenes: mucho más rápido */
     const busyTxt=`Tu IA está resolviendo la tarea (${imgs.length} ${imgs.length===1?'imagen':'imágenes'})…`;$('#aiInfo').textContent=busyTxt;
     AI.onQueue=pos=>{$('#aiInfo').textContent=pos>0?`En la cola: ${pos===1?'eres el siguiente':`hay ${pos-1} ${pos===2?'persona':'personas'} delante de ti`}. Espera tu turno…`:busyTxt};
     const user=`TAREA${text?`\n\nTexto extraído del PDF:\n${text.slice(0,12000)}`:''}\n\nResuélvela con el formato de Scrito.`;
-    let raw,note='';try{raw=await aiCall(aiPrompt(),user,imgs,t=>{out.textContent=t;out.scrollTop=out.scrollHeight})}
+    let raw,note='';try{raw=await aiCall(aiIsLocal()?aiPromptLocal():aiPrompt(),user,imgs,t=>{out.textContent=t;out.scrollTop=out.scrollHeight})}
     catch(err){if(!err.noimg)throw err;
       if(!text){const e2=new Error('Tu modelo se ha abierto sin la parte que le deja ver imágenes (el archivo mmproj). Cierra la IA y vuelve a abrir «Abrir IA para Scrito.bat»: ahora la busca y la descarga sola.');e2.shown=1;throw e2}
       $('#aiInfo').textContent='Tu modelo no acepta imágenes ahora mismo: lo resuelvo solo con el texto del PDF…';note=' (solo con el texto del PDF: tu modelo se abrió sin la parte de visión)';raw=await aiCall(aiPrompt(),user,[],t=>{out.textContent=t;out.scrollTop=out.scrollHeight})}
@@ -1585,7 +1652,7 @@ $('#aiGo').onclick=async e=>{const btn=e.target;aiCfgSave();if(!aiBase()){$('#ai
     out.textContent=res;await commitDoc();newDoc(res);$('#aiInfo').textContent='Resuelto'+note+'. El texto está abajo, en «Nuevo texto», y ya se guarda en Mis textos.';
     if(PH.list.length){$('#fGen').click();$('#fStageW').scrollIntoView({behavior:'smooth',block:'start'})}else toast('Sube una foto de tu hoja para escribirlo con tu letra.')}
   catch(err){$('#aiInfo').textContent=err.shown?err.message:aiErr(err)}
-  finally{btn.disabled=!AI.files.length;$('#aiStop').classList.add('hide');AI.ctl=null;AI.onQueue=null}};
+  finally{btn.disabled=!AI.files.length;$('#aiStop').classList.add('hide');AI.ctl=null;AI.onQueue=null;AI.onProgress=null}};
 
 /* ================= GUÍA ================= */
 $('#gCopy').onclick=()=>copyText($('#gTxt').textContent);

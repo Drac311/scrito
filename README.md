@@ -119,3 +119,10 @@ Los títulos y subtítulos salen en negro; los números de ejercicio y las letra
 La detección de renglones funciona con líneas muy claras o finas y con sombras: compara cada fila con el papel de alrededor, mira la hoja en cuatro franjas y aprovecha que los renglones están a la misma distancia para completar los que apenas se ven. Si está activado «Uno sí, uno no», la app lo indica junto al número de renglones para escribir.
 
 (Highlight) y (Bold) ya no existen: si aparecen en un texto, se escribe su contenido normal.
+
+- **Sin PC: modelos en el propio dispositivo.** En «Conexión con tu IA», Tipo → «En este dispositivo». Un modelo pequeño funciona dentro del navegador con [wllama](https://github.com/ngxson/wllama) (llama.cpp en WebAssembly; usa la GPU con WebGPU si la hay). Se descarga una vez y después va sin internet. Todos necesitan menos de 3 GB de RAM:
+  - Qwen3.5 2B (1,3 GB): el más listo; lee fotos y PDF escaneados (la primera foto descarga 670 MB más).
+  - Qwen2.5 1.5B (1,1 GB): ligero, solo texto.
+  - Qwen2.5 Math 1.5B (1,0 GB): matemáticas paso a paso, solo texto.
+  - DeepScaleR 1.5B (1,1 GB): matemáticas difíciles, piensa antes de responder (más lento).
+  Con estos modelos se usa una guía de formato más corta, y si el PDF trae texto se le pasa solo el texto para que vaya más rápido. Solo funciona desde drac311.github.io/scrito (en claude.ai no se pueden descargar modelos). `sw.js` solo añade las cabeceras que dejan usar varios hilos.
