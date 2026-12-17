@@ -426,10 +426,10 @@ b) (Math: 5/6 - 1/6 = 4/6 = 2/3)
 
 <section data-view="tutorial">
   <p class="lead">Tutorial</p>
-  <video id="tutVid" class="tutv" src="tutorial.mp4" poster="tutorial.jpg" controls playsinline preload="metadata"></video>
+  <video id="tutVid" class="tutv" controls playsinline preload="metadata"></video>
   <div class="row" style="margin-top:12px"><button class="btn pri" id="tutGuia">Ir a la Guía</button></div>
 </section>
-<style>.tutv{display:block;width:100%;max-width:400px;aspect-ratio:9/16;border-radius:16px;background:#1f3fbf;box-shadow:0 6px 24px rgba(0,0,0,.18)}</style>
+<style>.tutv.pc{max-width:960px;aspect-ratio:16/9}.tutv{display:block;width:100%;max-width:400px;aspect-ratio:9/16;border-radius:16px;background:#1f3fbf;box-shadow:0 6px 24px rgba(0,0,0,.18)}</style>
 <section data-view="guardados">
   <p class="lead">Mis textos</p>
   <p class="sub" id="gWhere"></p>
@@ -1679,8 +1679,12 @@ $('#gTry').onclick=async()=>{await commitDoc();newDoc(DEMO_TXT);go('foto');toast
 
 /* ================= navegación ================= */
 const VIEWS=['foto','letra','guia','tutorial','guardados'];let curView='foto';
+/* tutorial: vídeo vertical en el móvil y apaisado en el ordenador */
+function tutPick(){const v=document.getElementById('tutVid'),pc=!matchMedia('(max-width: 760px), (pointer: coarse) and (orientation: portrait)').matches,f=pc?'tutorial-pc':'tutorial';
+  if(v.dataset.f===f)return;const was=!v.paused;v.dataset.f=f;v.classList.toggle('pc',pc);v.poster=f+'.jpg';v.src=f+'.mp4';if(was)v.play().catch(()=>{})}
+addEventListener('resize',()=>{if(curView==='tutorial')tutPick()});
 document.getElementById('tutGuia').onclick=()=>{go('guia');scrollTo(0,0)};
-function go(v){if(!VIEWS.includes(v))v='foto';curView=v;if(v!=='tutorial'){const tv=document.getElementById('tutVid');if(tv&&!tv.paused)tv.pause()}if(v==='foto'&&PH.list.length&&!PH.cur)selectPhoto(PH.list[0]);for(const s of $$('section[data-view]'))s.classList.toggle('on',s.dataset.view===v);for(const b of $$('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===v);try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}if(v==='letra'){dcSize();renderLetra()}window.scrollTo(0,0)}
+function go(v){if(!VIEWS.includes(v))v='foto';curView=v;if(v==='tutorial')tutPick();if(v!=='tutorial'){const tv=document.getElementById('tutVid');if(tv&&!tv.paused)tv.pause()}if(v==='foto'&&PH.list.length&&!PH.cur)selectPhoto(PH.list[0]);for(const s of $$('section[data-view]'))s.classList.toggle('on',s.dataset.view===v);for(const b of $$('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===v);try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}if(v==='letra'){dcSize();renderLetra()}window.scrollTo(0,0)}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
 
