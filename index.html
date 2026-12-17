@@ -426,6 +426,7 @@ b) (Math: 5/6 - 1/6 = 4/6 = 2/3)
 
 <section data-view="tutorial">
   <p class="lead">Tutorial</p>
+  <div class="seg" id="tutSel" style="margin-bottom:12px"><button data-v="letra" aria-pressed="true">Tus hojas y tu letra</button><button data-v="deberes">Generar tus deberes</button></div>
   <video id="tutVid" class="tutv" controls playsinline preload="metadata"></video>
   <div class="row" style="margin-top:12px"><button class="btn pri" id="tutGuia">Ir a la Guía</button></div>
 </section>
@@ -1680,10 +1681,12 @@ $('#gTry').onclick=async()=>{await commitDoc();newDoc(DEMO_TXT);go('foto');toast
 /* ================= navegación ================= */
 const VIEWS=['foto','letra','guia','tutorial','guardados'];let curView='foto';
 /* tutorial: vídeo vertical en el móvil y apaisado en el ordenador */
-function tutPick(){const v=document.getElementById('tutVid'),pc=!matchMedia('(max-width: 760px), (pointer: coarse) and (orientation: portrait)').matches,f=pc?'tutorial-pc':'tutorial';
-  if(v.dataset.f===f)return;const was=!v.paused;v.dataset.f=f;v.classList.toggle('pc',pc);v.poster=f+'.jpg';v.src=f+'.mp4';if(was)v.play().catch(()=>{})}
+let TUT='letra';
+function tutPick(){const v=document.getElementById('tutVid'),pc=!matchMedia('(max-width: 760px), (pointer: coarse) and (orientation: portrait)').matches,f=(TUT==='letra'?'tutorial-letra':'tutorial')+(pc?'-pc':'');
+  const gb=document.getElementById('tutGuia');gb.textContent=TUT==='letra'?'Ir a Mi letra':'Ir a la Guía';if(v.dataset.f===f)return;const was=!v.paused;v.dataset.f=f;v.classList.toggle('pc',pc);v.poster=f+'.jpg';v.src=f+'.mp4';if(was)v.play().catch(()=>{})}
 addEventListener('resize',()=>{if(curView==='tutorial')tutPick()});
-document.getElementById('tutGuia').onclick=()=>{go('guia');scrollTo(0,0)};
+document.getElementById('tutSel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;TUT=b.dataset.v;for(const x of document.querySelectorAll('#tutSel button'))x.setAttribute('aria-pressed',x===b);const v=document.getElementById('tutVid');v.pause();tutPick()});
+document.getElementById('tutGuia').onclick=()=>{go(TUT==='letra'?'letra':'guia');scrollTo(0,0)};
 function go(v){if(!VIEWS.includes(v))v='foto';curView=v;if(v==='tutorial')tutPick();if(v!=='tutorial'){const tv=document.getElementById('tutVid');if(tv&&!tv.paused)tv.pause()}if(v==='foto'&&PH.list.length&&!PH.cur)selectPhoto(PH.list[0]);for(const s of $$('section[data-view]'))s.classList.toggle('on',s.dataset.view===v);for(const b of $$('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===v);try{if(location.hash!=='#'+v)history.replaceState(null,'','#'+v)}catch(e){}if(v==='letra'){dcSize();renderLetra()}window.scrollTo(0,0)}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)});
 window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
