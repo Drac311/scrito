@@ -125,12 +125,12 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
 </style>
 <section data-view="foto">
   <p class="lead">Foto: cambia lo escrito en tu hoja</p>
-  <p class="sub">Sube fotos de tu hoja, escribe el texto y pulsa Generar. Se escribe con tu letra sobre los renglones de la foto.</p>
+  <p class="sub">Escribe con tu letra sobre tus fotos.</p>
   <div class="grid2 fgrid">
     <div class="fleft">
       <div class="card" id="fAiCard">
         <h3>Resolver una tarea con tu IA</h3>
-        <p class="note" style="margin-top:0">Sube el PDF o las fotos de la tarea. Tu IA la resuelve con el formato de la guía y se escribe con tu letra en tus fotos.</p>
+        <p class="note" style="margin-top:0">Sube la tarea y tu IA la resuelve con tu letra.</p>
         <div class="row"><label class="btn pri" style="display:inline-flex;align-items:center">Subir tarea (PDF o fotos)<input type="file" id="aiFile" accept="application/pdf,image/*" multiple hidden></label><span class="note" id="aiFiles"></span></div>
         <label class="f" style="margin-top:8px"><b>Indicaciones (opcional)</b><input type="text" id="aiHint" placeholder="Por ejemplo: solo los ejercicios 3 y 4"></label>
         <div class="row"><button class="btn hl" id="aiGo" disabled>Resolver y escribir</button><button class="btn sm hide" id="aiStop">Parar</button></div>
@@ -149,7 +149,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
             <p class="note" id="aiLocNote"></p>
           </div>
           <div class="row"><button class="btn sm" id="aiTest">Probar conexión</button><button class="btn sm hide" id="aiLocDel">Borrar el modelo descargado</button><span class="note" id="aiTestInfo"></span></div>
-          <p class="note">Para leer fotos y PDF escaneados el modelo tiene que ver imágenes (por ejemplo qwen2.5vl, gemma3 o llava). La clave solo se guarda en este navegador. El tipo (Ollama o llama.cpp) y el modelo se detectan solos. Con «En este dispositivo» no hace falta el PC: un modelo pequeño funciona dentro del navegador (se descarga una vez y luego va sin internet; solo desde drac311.github.io/scrito). En Windows, el archivo «Abrir IA para Scrito.bat» del repositorio lo arranca todo con ngrok y abre Scrito ya conectado.</p>
+          <p class="note">Para fotos y PDF escaneados, el modelo tiene que ver imágenes. La clave solo se guarda en este navegador.</p>
         </details>
       </div>
       <div class="card" id="fTextCard">
@@ -169,7 +169,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
           <label class="f"><b>Espacio entre palabras</b><input type="range" id="fWs" min=".4" max="2.2" step=".05" value="1"></label>
           <label class="f"><b>Primer renglón</b><input type="range" id="fStart" min="-6" max="30" step="1" value="0"></label>
         </div>
-        <div class="row" style="margin-top:6px"><button class="btn sm" id="fSeed">Otra variación</button><span class="note">Cambia la forma de las letras sin cambiar el texto.</span></div>
+        <div class="row" style="margin-top:6px"><button class="btn sm" id="fSeed">Otra variación</button></div>
         <details class="more">
           <summary>Más ajustes</summary>
           <p class="note" style="margin:6px 0 0"><b style="color:var(--ink)">Borrado</b></p>
@@ -216,13 +216,8 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
     <div class="fright">
       <div class="card" id="fPhotos" style="margin-bottom:14px">
         <h3>Tus fotos</h3>
-        <label class="drop" id="fDrop"><b>Añadir fotos de la hoja</b><span class="note">Puedes subir varias. Al generar se elige una al azar y, si el texto no cabe, sigue en otra distinta.</span><input type="file" id="fFile" accept="image/*" multiple hidden><span class="btn pri">Elegir fotos</span></label>
+        <label class="drop" id="fDrop"><b>Añadir fotos de la hoja</b><span class="note">Puedes subir varias.</span><input type="file" id="fFile" accept="image/*" multiple hidden><span class="btn pri">Elegir fotos</span></label>
         <div class="thumbs" id="fThumbs"></div>
-        <ol class="steps" style="margin-top:8px">
-          <li>Sube una o varias fotos. Da igual si la hoja está algo torcida: se endereza sola.</li>
-          <li>Toca una miniatura para revisarla: esquinas, borrado y pincel se guardan por foto.</li>
-          <li>Escribe el texto nuevo y pulsa Generar resultado.</li>
-        </ol>
       </div>
       <div class="stagew hide" id="fStageW">
         <div class="row">
@@ -275,7 +270,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
 </style>
 <section data-view="letra">
   <p class="lead">Tu letra, digitalizada</p>
-  <p class="sub">Elige el método que te venga mejor. Puedes combinar los tres y guardar varias versiones de cada letra para que no se repitan iguales.</p>
+  
   <div class="card">
     <div class="row">
       <label class="f" style="flex:1 1 200px;margin:0"><b>Letra activa</b><select id="lProf"></select></label>
@@ -286,7 +281,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
     <div class="row hide" id="lNameRow" style="margin-top:10px"><input type="text" id="lName" placeholder="Nombre de la letra" style="flex:1 1 200px"><button class="btn pri" id="lNameOk">Aceptar</button><button class="btn" id="lNameNo">Cancelar</button></div>
     <div class="row hide" id="lDelRow" style="margin-top:10px"><span>¿Eliminar <b id="lDelName"></b> y todas sus letras?</span><button class="btn" style="background:var(--red);color:#fff;border-color:var(--red)" id="lDelOk">Eliminar letra</button><button class="btn" id="lDelNo">Cancelar</button></div>
     <label class="chk"><input type="checkbox" id="lTemp"> No guardar esta letra (se borra al cerrar la página)</label>
-    <div class="row" style="margin:4px 0 8px"><button class="btn sm" id="lFix">Ordenar mi letra</button><button class="btn sm hide" id="lFixUndo">Deshacer el orden</button><span class="note">Iguala tamaños y alinea las letras sobre el renglón: ayuda mucho con letra irregular.</span></div>
+    <div class="row" style="margin:4px 0 8px"><button class="btn sm" id="lFix">Ordenar mi letra</button><button class="btn sm hide" id="lFixUndo">Deshacer el orden</button></div>
     <p class="note" id="lStat"></p>
     <div class="chips" id="lChips"></div>
   </div>
@@ -294,7 +289,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
     <div class="seg" id="lMode"><button data-v="draw">Dibujar en pantalla</button><button data-v="tpl">Plantilla impresa</button><button data-v="scan">Escanear apuntes</button></div>
 
     <div id="mDraw" style="margin-top:14px">
-      <p class="note">Escribe el carácter <b id="dcCh" style="font-size:22px;color:var(--ink)"></b> apoyado en la línea de base (la gruesa). La línea discontinua marca la altura de las minúsculas.</p>
+      <p class="note">Escribe el carácter <b id="dcCh" style="font-size:22px;color:var(--ink)"></b> sobre la línea gruesa.</p>
       <canvas id="dc"></canvas>
       <div class="row" style="justify-content:center;margin-top:10px">
         <button class="btn" id="dcPrev">‹ Anterior</button>
@@ -303,7 +298,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
         <button class="btn" id="dcSave2">Guardar otra versión</button>
         <button class="btn pri" id="dcSave">Guardar y siguiente ›</button>
       </div>
-      <p class="note" style="text-align:center" id="dcVn">Puedes guardar varias versiones de cada letra: al escribir se elige una distinta cada vez.</p>
+      <p class="note" style="text-align:center" id="dcVn"></p>
       <div class="vars" id="dcVars"></div>
     </div>
 
@@ -312,10 +307,10 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
         <canvas class="tpl" id="tplPrev"></canvas>
         <div style="flex:1 1 240px">
           <ol class="steps">
-            <li>Descarga la plantilla e imprímela en A4 sin escalar.</li>
-            <li>Escribe cada carácter en su casilla con bolígrafo oscuro, sobre la línea de base.</li>
-            <li>¿Quieres varias versiones de cada letra? Rellena la plantilla 2 o 3 veces y súbelas todas juntas: cada una añade una versión.</li>
-            <li>Haz una foto recta y con luz, con las 4 marcas negras visibles, y súbela.</li>
+            <li>Imprime la plantilla en A4 sin escalar.</li>
+            <li>Escribe cada carácter en su casilla.</li>
+            <li>Varias plantillas rellenas = varias versiones de cada letra.</li>
+            <li>Hazle una foto con las 4 marcas negras visibles.</li>
           </ol>
           <div class="row" style="margin-top:12px">
             <button class="btn" id="tplPdf">Descargar plantilla PDF</button>
@@ -325,21 +320,21 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
         </div>
       </div>
       <div id="tplWork" class="hide" style="margin-top:14px">
-        <p class="note">Comprueba que los 4 puntos están sobre el centro de las marcas negras. Arrástralos si hace falta.</p>
+        <p class="note">Pon los 4 puntos sobre las marcas negras.</p>
         <canvas class="stage" id="tplStage" width="10" height="10"></canvas>
         <div class="row" style="margin-top:10px"><button class="btn pri" id="tplGo">Extraer letras</button><span class="note" id="tplInfo"></span></div>
       </div>
     </div>
 
     <div id="mScan" class="hide" style="margin-top:14px">
-      <p class="note">Sube una foto de tus apuntes. Marca los márgenes del cuaderno y pulsa Reconocer toda la hoja (o Leer con mi IA, que lee cada renglón con tu modelo y acierta mucho más): la app propone qué letra es cada una. Revisa las naranjas tocándolas y guarda. También puedes tocar una letra suelta (o arrastrar un recuadro) y elegirla tú. Con dos dedos haces zoom.</p>
+      <p class="note">Sube una foto de tus apuntes y pulsa Leer con mi IA o Reconocer. Revisa las naranjas.</p>
       <div class="row"><label class="btn pri" style="display:inline-flex;align-items:center">Subir foto de apuntes<input type="file" id="scFile" accept="image/*" hidden></label><label class="f" style="flex:1 1 180px;margin:0"><b>Sensibilidad</b><input type="range" id="scT" min=".1" max=".5" step=".01" value=".24"></label></div>
       <div id="scWork" class="hide" style="margin-top:12px">
         <div class="row" style="margin-bottom:8px"><div class="seg" id="scTool"><button data-v="sel" aria-pressed="true">Seleccionar</button><button data-v="pan">Mover</button><button data-v="mg">Márgenes</button></div><button class="btn sm" id="scZin" aria-label="Acercar">+</button><button class="btn sm" id="scZout" aria-label="Alejar">−</button><button class="btn sm" id="scFit">Ver entera</button></div>
         <canvas id="scView" class="scview"></canvas>
         <div class="row" style="margin-top:8px"><button class="btn pri" id="scAuto">Reconocer toda la hoja</button><button class="btn" id="scAi">Leer con mi IA</button><button class="btn sm hide" id="scAiStop">Parar</button><button class="btn" id="scSaveAll" disabled>Guardar las seguras</button><button class="btn sm hide" id="scMgClear">Quitar márgenes</button></div>
         <div id="scPanel" class="scpanel hide">
-          <div class="scprev"><canvas id="scPrev" width="240" height="240"></canvas><small>Arrastra las líneas: la azul es donde apoya la letra y la discontinua, la altura de una minúscula.</small></div>
+          <div class="scprev"><canvas id="scPrev" width="240" height="240"></canvas><small>Azul: base · discontinua: altura de minúscula</small></div>
           <div class="scform">
             <label class="f"><b>¿Qué letra es?</b><input type="text" id="scCh" maxlength="2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
             <div class="chips" id="scSug" style="margin:-4px 0 8px"></div>
@@ -348,7 +343,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
         </div>
         <p class="note" id="scInfo"></p>
         <details id="scAiBox" class="hide" style="margin-top:6px"><summary>Lo que ha leído tu IA</summary>
-          <p class="note">Un renglón por línea. Si ha leído algo mal, corrígelo aquí y pulsa Volver a repartir.</p>
+          <p class="note">Corrige lo que haya leído mal y pulsa Volver a repartir.</p>
           <textarea id="scAiTxt" rows="6" style="width:100%" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
           <div class="row" style="margin-top:6px"><button class="btn sm" id="scAiRe">Volver a repartir</button></div>
         </details>
@@ -376,7 +371,7 @@ details.more summary{cursor:pointer;font-weight:600;color:var(--blue);min-height
 </style>
 <section data-view="guia">
   <p class="lead">Guía rápida</p>
-  <p class="sub">Todas las etiquetas en una página. Cópiala para tenerla a mano o pegarla en un asistente de IA.</p>
+  
   <div class="gbar"><button class="btn pri" id="gCopy">Copiar texto</button><button class="btn" id="gTry">Probar el ejemplo en Foto</button></div>
   <pre class="gtxt" id="gTxt">GUÍA DE SCRITO
 Formato: (Etiqueta: texto). Se pueden anidar. Sin etiqueta = azul normal. Un paréntesis normal (así) se escribe tal cual.
@@ -425,10 +420,7 @@ EJEMPLO
 a) (Math: 2/3 + 1/3 = 1)
 b) (Math: 5/6 - 1/6 = 4/6 = 2/3)
 (Activity_3: El sujeto es Ana y el predicado, canta.)
-(Syntax: [SN Sujeto: Ana] [SV Predicado: [NV: canta]].)
-
-Consejo: pega esta guía en un asistente de IA y pídele el texto con este formato.
-</pre>
+(Syntax: [SN Sujeto: Ana] [SV Predicado: [NV: canta]].)</pre>
 </section>
 
 <section data-view="guardados">
@@ -438,7 +430,7 @@ Consejo: pega esta guía en un asistente de IA y pídele el texto con este forma
   <div class="list" id="gList"></div>
   <div class="card" style="margin-top:22px">
     <h3>Copia de seguridad</h3>
-    <p class="note" style="margin-top:0">Guarda en un archivo tus letras, tus textos y todos tus ajustes (también los de Foto) para pasarlos a otro dispositivo o no perderlos. Las fotos no se incluyen.</p>
+    <p class="note" style="margin-top:0">Letras, textos y ajustes (sin fotos).</p>
     <div class="row"><button class="btn" id="bkExp">Exportar copia (.json)</button><label class="btn" style="display:inline-flex;align-items:center">Importar copia<input type="file" id="bkImp" accept=".json,application/json" hidden></label></div>
   </div>
 </section>
@@ -993,7 +985,7 @@ function makeStage(cv,o){const st={src:null,W:1,H:1,pts:null,tool:'quad',over:nu
 const TM={mk:[[10,10],[192,10],[10,279],[192,279]],ms:8,gx:20,gy:30,cw:21.25,ch:20.5,cols:8,rows:12,lab:4,U:9,base:13};
 function drawTemplate(x,k){x.setTransform(1,0,0,1,0,0);x.fillStyle='#fff';x.fillRect(0,0,210*k,297*k);x.setTransform(k,0,0,k,0,0);
   x.fillStyle='#000';for(const[a,b]of TM.mk)x.fillRect(a,b,TM.ms,TM.ms);
-  x.fillStyle='#555';x.font='3.6px Figtree, sans-serif';x.fillText('Scrito · Plantilla de letra',22,16);x.font='2.6px Figtree, sans-serif';x.fillStyle='#888';x.fillText('Escribe cada carácter en su casilla con bolígrafo oscuro, apoyado en la línea de base. No tapes las marcas negras.',22,21);
+  x.fillStyle='#555';x.font='3.6px Figtree, sans-serif';x.fillText('Scrito · Plantilla de letra',22,16);x.font='2.6px Figtree, sans-serif';x.fillStyle='#888';x.fillText('Escribe cada carácter en su casilla sin tapar las marcas negras.',22,21);
   CHARS.forEach((c,i)=>{const cx=TM.gx+(i%TM.cols)*TM.cw,cy=TM.gy+((i/TM.cols)|0)*TM.ch;x.strokeStyle='#b9d4f2';x.lineWidth=.2;x.strokeRect(cx,cy,TM.cw,TM.ch);
     x.fillStyle='#9cc0ea';x.font='3.2px Figtree, sans-serif';x.fillText(c,cx+1,cy+3.3);const by=cy+TM.base;x.strokeStyle='#a9c9ee';x.lineWidth=.25;x.beginPath();x.moveTo(cx+1,by);x.lineTo(cx+TM.cw-1,by);x.stroke();
     x.setLineDash([.8,.8]);x.lineWidth=.15;x.beginPath();x.moveTo(cx+1,by-TM.U*.45);x.lineTo(cx+TM.cw-1,by-TM.U*.45);x.stroke();x.setLineDash([])});}
@@ -1169,10 +1161,10 @@ function scAiApply(){if(!SCAI.txt)return{n:0,ok:0};const L=scAiLines();let n=0,o
   L.forEach((cs,li)=>{const t=SCAI.txt[li]||'';if(!t.trim())return;const P=cs.map(c=>{if(c.P!==undefined)return c.P;const sel=scCrop({x0:c.x0,y0:c.y0,x1:c.x1,y1:c.y1},c),x=sel&&ocrLoad()&&ocrPrep(sel.A,sel.cw,sel.ch);return c.P=x?ocrRun(x):null});
     const r=scAlign(t,cs,P);if(!r)return;for(const q of r.res){if(q.c.done)continue;q.c.guess={ch:q.ch,ok:q.ok,p:q.p,ai:1};n++;if(q.ok)ok++}});
   scDraw();$('#scSaveAll').disabled=!ok;$('#scSaveAll').textContent=`Guardar las seguras (${ok})`;return{n,ok}}
-function scAiReport(r,extra){$('#scInfo').textContent=r.n?`Tu IA ha leído la hoja: ${r.n} letras colocadas, ${r.ok} seguras (azul) y ${r.n-r.ok} dudosas (naranja). Toca cualquiera para corregirla.${extra||''}`:'No se ha podido repartir el texto entre las letras. Revisa lo que ha leído tu IA, los márgenes o la sensibilidad.'}
+function scAiReport(r,extra){$('#scInfo').textContent=r.n?`${r.ok} seguras (azul) y ${r.n-r.ok} dudosas (naranja).${extra||''}`:'No se ha podido repartir el texto. Revisa lo leído o los márgenes.'}
 $('#scAiStop').onclick=()=>{AI.ctl&&AI.ctl.abort()};
 $('#scAi').onclick=async e=>{const btn=e.target;if(!SC.comps){toast('Sube primero la foto.');return}aiCfgSave();
-  if(!aiReady()){toast('Conecta primero tu IA: en Foto → Resolver una tarea con tu IA → Conexión con tu IA (o elige «En este dispositivo»).',5000);return}
+  if(!aiReady()){toast('Conecta primero tu IA (Foto → Conexión con tu IA).',5000);return}
   const L=scAiLines();if(!L.length){$('#scInfo').textContent='No se ha encontrado ningún renglón escrito. Revisa los márgenes o la sensibilidad.';return}
   btn.disabled=true;$('#scAuto').disabled=true;$('#scAiStop').classList.remove('hide');const out=[],G=aiIsLocal()?3:6;AI.onProgress=t=>{$('#scInfo').textContent=t};
   const sys='Transcribes apuntes escritos a mano en español. Copias exactamente lo que está escrito, letra por letra, sin corregir nada.';
@@ -1182,7 +1174,7 @@ $('#scAi').onclick=async e=>{const btn=e.target;if(!SC.comps){toast('Sube primer
 Copia lo escrito en cada franja letra por letra: respeta mayúsculas, tildes, ñ, números y signos. No corrijas faltas, no completes palabras cortadas y no añadas nada. Si una letra no se entiende, pon ? en su lugar. Si una franja no tiene texto, déjala vacía.
 Responde solo con una línea por franja, con este formato:
 ${grp.map((_,k)=>`${a+k+1}|texto`).join('\n')}`;
-      let raw;try{raw=await aiCall(sys,user,[img],()=>{},.1)}catch(err){if(err.noimg){const e2=new Error(aiIsLocal()?'Ese modelo de este dispositivo no ve fotos. Elige Qwen3.5 2B en «Conexión con tu IA».':'Tu modelo se ha abierto sin la parte que le deja ver imágenes (el archivo mmproj). Cierra la IA y vuelve a abrir «Abrir IA para Scrito.bat», o elige un modelo que vea imágenes.');e2.shown=1;throw e2}throw err}
+      let raw;try{raw=await aiCall(sys,user,[img],()=>{},.1)}catch(err){if(err.noimg){const e2=new Error(aiIsLocal()?'Ese modelo de este dispositivo no ve fotos. Elige Qwen3.5 2B en «Conexión con tu IA».':'Tu modelo no ve imágenes. Vuelve a abrir el .bat o elige otro modelo.');e2.shown=1;throw e2}throw err}
       raw=raw.replace(/<think>[\s\S]*?<\/think>/g,'').replace(/```[a-z]*/gi,'');const got={};for(const ln of raw.split('\n')){const mm=ln.match(/^\s*\**\s*(\d{1,3})\s*\**\s*[|:.)\-–]\s?(.*)$/);if(mm)got[+mm[1]]=mm[2].replace(/^\s*"|"\s*$/g,'').trim()}
       for(let k=0;k<grp.length;k++)out[a+k]=got[a+k+1]||'';
       SCAI.txt=out.slice();scAiApply()}
@@ -1211,7 +1203,7 @@ async function scRun(){const t=+$('#scT').value,N=SC.W*SC.H,bin=new Uint8Array(N
   lines.sort((a,b)=>a.cy-b.cy);SC.lines=lines.map(L=>({cs:L.cs}));SC.comps=[];for(const L of lines){L.cs.sort((a,b)=>a.x0-b.x0);const hh=L.cs.map(c=>c.y1-c.y0+1).sort((a,b)=>a-b),lmh=hh[hh.length>>1];const bots=L.cs.map(c=>c.y1).sort((a,b)=>a-b);const base=bots[Math.floor(bots.length*.45)];
     for(const c of L.cs){c.base=base;c.pxU=lmh/.6;SC.comps.push(c)}}
   scDraw();scInfo()}
-function scInfo(){const n=SC.saved.length,set=[...new Set(SC.saved.map(q=>q.ch))].join(' ');$('#scInfo').textContent=n?`${n} guardadas de esta foto: ${set}`:'Toca una letra o arrastra un recuadro a su alrededor. Si hace falta, acerca con + o con dos dedos.';$('#scUndo').disabled=!n}
+function scInfo(){const n=SC.saved.length,set=[...new Set(SC.saved.map(q=>q.ch))].join(' ');$('#scInfo').textContent=n?`${n} guardadas de esta foto: ${set}`:'Toca una letra o rodéala con un recuadro.';$('#scUndo').disabled=!n}
 $('#scFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=await fileImg(f);Object.assign(SC,imgToData(img,2200));SC.saved=[];SC.sel=null;SC.mg=null;SCAI.txt=null;$('#scAiBox').classList.add('hide');$('#scSaveAll').disabled=true;$('#scSaveAll').textContent='Guardar las seguras';$('#scPanel').classList.add('hide');$('#scInfo').textContent='Analizando…';await tick();
   SC.B=bgEstimate(SC.data,SC.W,SC.H);SC.D=darkness(SC.data,SC.B,SC.W,SC.H);
   const bs=Math.max(1,Math.ceil(SC.W/420)),sw=Math.ceil(SC.W/bs),sh=Math.ceil(SC.H/bs),acc=new Float32Array(sw*sh),cells=[];for(let y=0;y<SC.H;y++)for(let x=0;x<SC.W;x++)acc[((y/bs)|0)*sw+((x/bs)|0)]+=SC.D[y*SC.W+x];
@@ -1533,10 +1525,10 @@ try{if('serviceWorker' in navigator&&isSecureContext&&/github\.io$|^localhost$|^
 /* ---- modelos pequeños en este mismo dispositivo: llama.cpp dentro del navegador (wllama), con WebGPU si hay ---- */
 const WL='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/';
 const LOCALM=[
-  {id:'qwen3.5-2b',name:'Qwen3.5 2B',repo:'unsloth/Qwen3.5-2B-GGUF',file:'Qwen3.5-2B-Q4_K_M.gguf',mmproj:'mmproj-F16.gguf',mb:1281,mmMb:668,ram:'unos 2 GB de RAM (2,5 GB con fotos)',desc:'El más listo y lee fotos y PDF escaneados. La primera foto descarga 670 MB más.',vision:true},
-  {id:'qwen2.5-1.5b',name:'Qwen2.5 1.5B',repo:'Qwen/Qwen2.5-1.5B-Instruct-GGUF',file:'qwen2.5-1.5b-instruct-q4_k_m.gguf',mb:1117,ram:'unos 1,6 GB de RAM',desc:'Ligero y rápido. Solo texto (PDF con texto).'},
-  {id:'qwen2.5-math-1.5b',name:'Qwen2.5 Math 1.5B',repo:'bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF',file:'Qwen2.5-Math-1.5B-Instruct-Q4_K_M.gguf',mb:986,ram:'unos 1,5 GB de RAM',desc:'Matemáticas paso a paso. Solo texto; suele explicar en inglés.',math:true},
-  {id:'deepscaler-1.5b',name:'DeepScaleR 1.5B',repo:'bartowski/agentica-org_DeepScaleR-1.5B-Preview-GGUF',file:'agentica-org_DeepScaleR-1.5B-Preview-Q4_K_M.gguf',mb:1117,ram:'unos 1,6 GB de RAM',desc:'Matemáticas difíciles: piensa antes de responder (más lento). Solo texto.',math:true,think:true}];
+  {id:'qwen3.5-2b',name:'Qwen3.5 2B',repo:'unsloth/Qwen3.5-2B-GGUF',file:'Qwen3.5-2B-Q4_K_M.gguf',mmproj:'mmproj-F16.gguf',mb:1281,mmMb:668,ram:'unos 2 GB de RAM (2,5 GB con fotos)',desc:'El más listo. Lee fotos.',vision:true},
+  {id:'qwen2.5-1.5b',name:'Qwen2.5 1.5B',repo:'Qwen/Qwen2.5-1.5B-Instruct-GGUF',file:'qwen2.5-1.5b-instruct-q4_k_m.gguf',mb:1117,ram:'unos 1,6 GB de RAM',desc:'Ligero. Solo texto.'},
+  {id:'qwen2.5-math-1.5b',name:'Qwen2.5 Math 1.5B',repo:'bartowski/Qwen2.5-Math-1.5B-Instruct-GGUF',file:'Qwen2.5-Math-1.5B-Instruct-Q4_K_M.gguf',mb:986,ram:'unos 1,5 GB de RAM',desc:'Matemáticas. Solo texto.',math:true},
+  {id:'deepscaler-1.5b',name:'DeepScaleR 1.5B',repo:'bartowski/agentica-org_DeepScaleR-1.5B-Preview-GGUF',file:'agentica-org_DeepScaleR-1.5B-Preview-Q4_K_M.gguf',mb:1117,ram:'unos 1,6 GB de RAM',desc:'Matemáticas difíciles, más lento. Solo texto.',math:true,think:true}];
 const LOC={w:null,id:null,vis:false,lib:null,cdn:null};
 const aiIsLocal=()=>$('#aiType').value==='local';
 const aiReady=()=>aiIsLocal()||!!aiBase();
@@ -1545,7 +1537,7 @@ const fmtMB=b=>b>=1e9?(b/1e9).toFixed(1).replace('.',',')+' GB':Math.round(b/1e6
 function aiLocFill(v){$('#aiLocal').innerHTML=LOCALM.map(m=>`<option value="${m.id}"${m.id===v?' selected':''}>${esc(m.name)} · ${fmtMB(m.mb*1e6)}</option>`).join('')}
 function aiLocUI(){const loc=aiIsLocal(),L=locModel();$('#aiLocBox').classList.toggle('hide',!loc);$('#aiLocDel').classList.toggle('hide',!loc);
   for(const id of['#aiUrl','#aiKey','#aiModel'])$(id).closest('label').classList.toggle('hide',loc);
-  $('#aiTest').textContent=loc?'Descargar y probar':'Probar conexión';$('#aiLocNote').textContent=`${L.desc} Necesita ${L.ram}.`}
+  $('#aiTest').textContent=loc?'Descargar y probar':'Probar conexión';$('#aiLocNote').textContent=`${L.desc} ${L.ram.replace('unos ','~')}.`}
 async function wlLib(){if(inClaude())throw Object.assign(new Error('Desde claude.ai no se pueden descargar modelos. Abre Scrito en drac311.github.io/scrito.'),{shown:1});if(!LOC.lib){LOC.lib=await import(WL+'esm/index.js');LOC.cdn=(await import(WL+'esm/wasm-from-cdn.js')).default}return LOC.lib}
 const newWl=()=>new LOC.lib.Wllama(LOC.cdn,{logger:LOC.lib.LoggerWithoutDebug,suppressNativeLog:true,parallelDownloads:3});
 async function locEngine(L,vis,prog,signal){vis=!!(vis&&L.mmproj);if(LOC.id===L.id&&LOC.w&&(LOC.vis||!vis))return LOC.w;
@@ -1586,10 +1578,10 @@ try{const q=new URLSearchParams(location.search),u=q.get('ai'),k=q.get('k');if(u
 const aiBase=()=>$('#aiUrl').value.trim().replace(/\/+$/,'').replace(/\/(api\/chat|api\/generate|v1\/chat\/completions|v1)$/,'');
 const aiHeaders=()=>{const k=$('#aiKey').value.trim(),h={'Content-Type':'application/json'};if(k)h.Authorization='Bearer '+k;if(/ngrok/i.test($('#aiUrl').value))h['ngrok-skip-browser-warning']='1';return h};
 const inClaude=()=>/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)||location.origin==='null';
-function aiErr(e,res){if(aiIsLocal()&&!res)return locErr(e);if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la clave.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';if(res.status===429)return'Demasiados intentos con una clave incorrecta: la IA no acepta más durante un rato. Revisa la clave y espera media hora.';if(res.status===503)return'La cola de la IA está llena. Prueba en unos minutos.';return'La IA respondió con un error '+res.status+'.'}
+function aiErr(e,res){if(aiIsLocal()&&!res)return locErr(e);if(res){if(res.status===401||res.status===403)return'La IA ha rechazado la clave (error '+res.status+'). Revisa la clave.';if(res.status===404)return'No se encontró la dirección o el modelo (error 404). Revisa la URL y el nombre del modelo.';if(res.status===429)return'Demasiados intentos con una clave incorrecta. Espera media hora.';if(res.status===503)return'La cola de la IA está llena. Prueba en unos minutos.';return'La IA respondió con un error '+res.status+'.'}
   if(e&&e.name==='AbortError')return'Parado.';
-  if(inClaude())return'Desde la app de claude.ai no se puede conectar con tu IA. Abre Scrito en drac311.github.io/scrito (tus letras y textos se pasan con la copia de seguridad, en Guardados).';
-  return'No se pudo conectar con tu IA. Comprueba la URL y la clave, que la ventana de ngrok siga abierta y, si usas Ollama, que esté arrancado con OLLAMA_ORIGINS=* (o que llama-server esté en marcha).'}
+  if(inClaude())return'En claude.ai no se puede conectar con tu IA. Abre drac311.github.io/scrito.';
+  return'No se pudo conectar con tu IA. Revisa la URL, la clave y que el .bat siga abierto.'}
 /* detecta si al otro lado hay Ollama o llama.cpp/OpenAI y qué modelos tiene */
 async function aiDetect(force){const b=aiBase(),want=$('#aiType').value;if(!force&&AI.det&&AI.det.b===b&&(want==='auto'||AI.det.type===want))return AI.det;
   const tries=want==='auto'?['ollama','openai']:[want];let last=null;
@@ -1645,7 +1637,7 @@ $('#aiGo').onclick=async e=>{const btn=e.target;aiCfgSave();if(!aiReady()){$('#a
     const user=`TAREA${text?`\n\nTexto extraído del PDF:\n${text.slice(0,12000)}`:''}\n\nResuélvela con el formato de Scrito.`;
     let raw,note='';try{raw=await aiCall(aiIsLocal()?aiPromptLocal():aiPrompt(),user,imgs,t=>{out.textContent=t;out.scrollTop=out.scrollHeight})}
     catch(err){if(!err.noimg)throw err;
-      if(!text){const e2=new Error('Tu modelo se ha abierto sin la parte que le deja ver imágenes (el archivo mmproj). Cierra la IA y vuelve a abrir «Abrir IA para Scrito.bat»: ahora la busca y la descarga sola.');e2.shown=1;throw e2}
+      if(!text){const e2=new Error('Tu modelo no ve imágenes. Vuelve a abrir el .bat o elige otro modelo.');e2.shown=1;throw e2}
       $('#aiInfo').textContent='Tu modelo no acepta imágenes ahora mismo: lo resuelvo solo con el texto del PDF…';note=' (solo con el texto del PDF: tu modelo se abrió sin la parte de visión)';raw=await aiCall(aiPrompt(),user,[],t=>{out.textContent=t;out.scrollTop=out.scrollHeight})}
     const res=aiClean(raw);
     if(!res){$('#aiInfo').textContent='Tu IA no ha devuelto nada. Prueba otra vez o con otro modelo.';return}
