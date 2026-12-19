@@ -1,7 +1,7 @@
 // Puerta de Scrito: cola de turnos y proteccion de la clave delante de tu IA local.
 // La arranca «Abrir IA para Scrito.bat». No necesita instalar nada aparte de Node.js.
 'use strict';
-const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
+const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), dns = require('dns').promises, net = require('net'), { spawn } = require('child_process');
 const TARGET = new URL(process.env.TARGET || 'http://127.0.0.1:11434');
 const KEY = process.env.SCRITO_KEY || '';
 const PORT = +process.env.PUERTA_PORT || 8787;
@@ -62,10 +62,31 @@ function upstream(method, path, body, headers) {
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const ent = s => String(s).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
 const strip = s => ent(String(s).replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+// «leer_pagina» no puede abrir direcciones de tu casa (router, la propia IA, otros PC): solo internet
+function privateIp(ip) {
+  if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }
+  const v = ip.toLowerCase(); if (v.startsWith('::ffff:')) return privateIp(v.slice(7));
+  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80');
+}
+async function checkHost(u) {
+  if (!/^https?:$/.test(u.protocol)) throw new Error('La dirección tiene que empezar por http:// o https://');
+  const h = u.hostname.replace(/^\[|\]$/g, ''); if (/^localhost$/i.test(h) || h.endsWith('.local')) throw new Error('Esa dirección es de tu red de casa: no se puede abrir.');
+  const ips = net.isIP(h) ? [h] : (await dns.lookup(h, { all: true })).map(x => x.address);
+  if (!ips.length || ips.some(privateIp)) throw new Error('Esa dirección es de tu red de casa: no se puede abrir.');
+}
 async function getText(url, ms = 15000, max = 3e6) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
-  try { const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8' }, signal: ac.signal, redirect: 'follow' });
-    const buf = Buffer.from(await r.arrayBuffer()); return { status: r.status, type: r.headers.get('content-type') || '', url: r.url, text: buf.subarray(0, max).toString('utf8') };
+  try {
+    let u = new URL(url), r;
+    for (let hop = 0; ; hop++) { // las redirecciones se siguen a mano, comprobando cada salto
+      await checkHost(u);
+      r = await fetch(u, { headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8' }, signal: ac.signal, redirect: 'manual' });
+      const loc = r.headers.get('location');
+      if (r.status >= 300 && r.status < 400 && loc && hop < 5) { u = new URL(loc, u); continue; }
+      break;
+    }
+    const buf = Buffer.from(await r.arrayBuffer()); return { status: r.status, type: r.headers.get('content-type') || '', url: String(u), text: buf.subarray(0, max).toString('utf8') };
   } finally { clearTimeout(tm); }
 }
 async function search(q, n = 6) {
@@ -142,7 +163,7 @@ async function mcpStart(cfg) {
 }
 async function mcpStartAll() { for (const [, e] of mcp) if (e.client) e.client.close(); mcp.clear(); for (const c of mcpLoad().servers || []) if (c && c.name && c.enabled !== false) await mcpStart(c); }
 const mcpInfo = () => ({ archivo: MCP_FILE, servers: (mcpLoad().servers || []).map(c => { const e = mcp.get(c.name) || {}; return { name: c.name, command: c.command, args: c.args, url: c.url, enabled: c.enabled !== false, status: c.enabled === false ? 'apagado' : e.status || 'apagado', error: e.error || '', tools: (e.tools || []).map(x => ({ name: x.name, description: x.description || '', inputSchema: x.inputSchema || { type: 'object', properties: {} } })) }; }) });
-const isLocal = req => !req.headers['x-forwarded-for'] && /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
+const isLocal = req => !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-proto'] && !req.headers['ngrok-trace-id'] && /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
 function json(res, code, obj) { if (res.headersSent) return; res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); }
 async function scritoApi(req, res, u) {
   try {
@@ -167,11 +188,11 @@ async function scritoApi(req, res, u) {
 }
 
 /* ---------- cola de turnos ---------- */
-const queue = []; let running = 0, served = 0;
+const queue = []; let running = 0;
 let lastAct = Date.now(); // última vez que alguien la usó (la vigilancia del .bat reinicia tras 20 min sin uso)
 function positions() { queue.forEach((j, i) => j.tell(i + 1)); }
 function next() {
-  while (running < PARALLEL && queue.length) { const j = queue.shift(); running++; positions(); j.go(() => { running--; served++; lastAct = Date.now(); next(); }); }
+  while (running < PARALLEL && queue.length) { const j = queue.shift(); running++; positions(); j.go(() => { running--; lastAct = Date.now(); next(); }); }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -185,6 +206,9 @@ const server = http.createServer(async (req, res) => {
   fails.delete(ip); trusted.set(ip, Date.now()); lastAct = Date.now();
   const u0 = new URL(req.url, 'http://x'); if (u0.pathname.startsWith('/scrito/')) return scritoApi(req, res, u0);
   const hdr = { 'content-type': req.headers['content-type'] || 'application/json', accept: req.headers['accept'] || '*/*' };
+  // solo se deja pasar lo que usan Scrito y el chat: nadie con la clave puede borrar o descargar modelos
+  const ALLOW = req.method === 'POST' ? /^\/(v1\/chat\/completions|v1\/completions|chat\/completions|completion|api\/chat|api\/generate|api\/show)$/ : /^\/(v1\/models|models|api\/tags|api\/version|api\/ps|props|health)$/;
+  if (!(req.method === 'GET' || req.method === 'POST') || !ALLOW.test(u0.pathname)) return send(res, 403, 'Eso no está permitido desde fuera.');
 
   if (req.method !== 'POST') { // listar modelos y similares: no pasan por la cola
     const u = upstream(req.method, req.url, null, hdr);

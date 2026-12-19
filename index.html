@@ -1588,7 +1588,7 @@ $('#aiLocDel').onclick=e=>withBusy(e.target,async()=>{const L=locModel();if(!con
   $('#aiTestInfo').textContent=n?`${L.name} borrado.`:'Ese modelo no estaba descargado.'});
 const aiCfgSave=()=>{try{localStorage.setItem('scrito_ai',JSON.stringify({url:$('#aiUrl').value.trim(),key:$('#aiKey').value.trim(),model:$('#aiModel').value.trim(),type:$('#aiType').value,local:$('#aiLocal').value}))}catch(e){}};
 /* el .bat abre Scrito con ?ai=URL&k=CLAVE: se guardan y se quitan de la dirección */
-try{const q=new URLSearchParams(location.search),u=q.get('ai'),k=q.get('k');if(u){const c=aiCfgGet();c.url=u;if(k)c.key=k;c.type=c.type||'auto';localStorage.setItem('scrito_ai',JSON.stringify(c));history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>toast('Conectado con tu IA: ya puedes subir la tarea.',4000),800)}}catch(e){}
+try{const q=new URLSearchParams(location.search),u=q.get('ai'),k=q.get('k');if(u){const c=aiCfgGet();c.url=u;if(k)c.key=k;if(!c.type||c.type==='local')c.type='auto';localStorage.setItem('scrito_ai',JSON.stringify(c));history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>toast('Conectado con tu IA: ya puedes subir la tarea.',4000),800)}}catch(e){}
 {const c=aiCfgGet();aiLocFill(c.local);if(c.url)$('#aiUrl').value=c.url;if(c.key)$('#aiKey').value=c.key;if(c.model)$('#aiModel').value=c.model;if(c.type)$('#aiType').value=c.type;if(!c.url)$('#aiCfg').open=true}
 ['#aiUrl','#aiKey','#aiModel','#aiType','#aiLocal'].forEach(id=>$(id).addEventListener('change',()=>{aiCfgSave();AI.det=null;aiLocUI()}));aiLocUI();
 const aiBase=()=>$('#aiUrl').value.trim().replace(/\/+$/,'').replace(/\/(api\/chat|api\/generate|v1\/chat\/completions|v1)$/,'');
