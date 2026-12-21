@@ -584,14 +584,35 @@ function gEnds(g){if(g._ep!==undefined)return g._ep;let ep=null;
   else if(g.k==='z'){const b=gEnds(g.b),d=g.dy||0;if(b)ep={ex:b.ex&&[b.ex[0]*g.s,b.ex[1]*g.s+d],en:b.en&&[b.en[0]*g.s,b.en[1]*g.s+d]}}
   else if(g.k==='c')ep=gEnds(g.b);
   defH(g,'_ep',ep);return ep}
+/* perfil de la tinta por franjas de altura (dónde empieza y acaba la letra en cada franja), para separar las letras según su tinta y no según su caja */
+const KPB=16,KPY0=-1.15,KPY1=.5,KPH=(KPY1-KPY0)/KPB;
+function profAdd(g,add,sc,dy){
+  if(g.k==='s'){for(const st of g.s){if(st.length<2)continue;add(st[0]*sc,st[1]*sc+dy);for(let i=2;i+1<st.length;i+=2){const x0=st[i-2],y0=st[i-1],x1=st[i],y1=st[i+1],n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)*sc/(KPH*.35)));for(let k=1;k<=n;k++)add((x0+(x1-x0)*k/n)*sc,(y0+(y1-y0)*k/n)*sc+dy)}}return true}
+  if(g.k==='b'){if(!g._i)return false;try{const W=40,H=Math.max(4,Math.min(120,Math.round(W*g.h/g.w))),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(g._i,0,0,W,H);const d=x.getImageData(0,0,W,H).data;for(let j=0;j<H;j++)for(let i=0;i<W;i++)if(d[(j*W+i)*4+3]>100)add((g.x0+(i+.5)/W*g.w)*sc,(g.y0+(j+.5)/H*g.h)*sc+dy);return true}catch(e){return false}}
+  if(g.k==='z')return profAdd(g.b,add,sc*g.s,dy+(g.dy||0)*sc);
+  if(g.k==='c')return profAdd(g.b,add,sc,dy);
+  return false}
+function gProf(g){if(g._pf!==undefined)return g._pf;const L=new Float32Array(KPB).fill(1e9),R=new Float32Array(KPB).fill(-1e9);let n=0;
+  const ok=profAdd(g,(x,y)=>{const b=Math.floor((y-KPY0)/KPH);if(b<0||b>=KPB)return;if(x<L[b])L[b]=x;if(x>R[b])R[b]=x;n++},1,0);
+  const pf=ok&&n>2?{L,R}:null;defH(g,'_pf',pf);return pf}
+/* cuánto avanzar desde la letra A (escala sa) hasta la B (escala sb) para que entre sus tintas quede el hueco «gap»; null si no se puede medir */
+function kernAdv(A,sa,B,sb,sk,gap){const pa=gProf(A),pb=gProf(B);if(!pa||!pb)return null;let need=-1e9;
+  for(let i=0;i<KPB;i++){if(pa.R[i]<-1e8)continue;const y=(KPY0+(i+.5)*KPH)*sa,ra=pa.R[i]*sa-sk*y,jb=Math.floor((y/sb-KPY0)/KPH);
+    for(let j=jb-1;j<=jb+1;j++){if(j<0||j>=KPB||pb.L[j]>1e8)continue;const yb=(KPY0+(j+.5)*KPH)*sb,lb=pb.L[j]*sb-sk*yb;if(ra-lb>need)need=ra-lb}}
+  return need>-1e8?need+gap:null}
 /* tamaño y alineado automáticos: cada letra se escala hacia el tamaño típico de su tipo
    (minúsculas, altas, con rabito) y se apoya en el renglón, sin tocar las letras guardadas */
 function nz(g){const n=NORM&&g._n;if(!n||(Math.abs(n.s-1)<.005&&Math.abs(n.dy)<.004))return g;if(!g._z||g._z.s!==n.s||g._z.dy!==n.dy)defH(g,'_z',{k:'z',b:g,s:n.s,dy:n.dy,a:g.a*n.s});return g._z}
-const NZK={x:'acemnorsuvwxzñ',a:'bdhklt',u:'ABCDEFGHIJKLMNOPQRSTUVWXYZÑ',n:'0123456789',d:'gpqy',j:'jf',i:'iáéíóúüÁÉÍÓÚ'},NZR={x:1,a:2.2,u:2.2,n:2.1,d:2.1,i:1.7,j:2.4};
+const NZK={x:'acemnorsuvwxzñáéíóúüi',a:'bdhklt',u:'ABCDEFGHIJKLMNOPQRSTUVWXYZÑÁÉÍÓÚ',n:'0123456789',d:'gpqyj',j:'f'},NZR={x:1,a:2.2,u:2.2,n:2.1,d:2.1,j:2.4},NZM='ñáéíóúüiÑÁÉÍÓÚj';
+/* alto del cuerpo de la letra sin contar puntos, tildes ni la virgulilla de la ñ (trazos pequeños que quedan por encima del resto) */
+function bodyExt(g){if(g.k!=='s'||g.s.length<2)return gExt(g);const bx=g.s.filter(s=>s.length>=2).map(s=>{let a=1e9,b=-1e9;for(let i=1;i<s.length;i+=2){a=Math.min(a,s[i]);b=Math.max(b,s[i])}return[a,b]});if(bx.length<2)return gExt(g);
+  const top=Math.min(...bx.map(e=>e[0])),bot=Math.max(...bx.map(e=>e[1])),H=bot-top;let keep=bx.map(()=>true),ch=true;
+  while(ch){ch=false;const rest=bx.filter((e,i)=>keep[i]);if(rest.length<2)break;for(let i=0;i<bx.length;i++){if(!keep[i])continue;const e=bx[i],oth=bx.filter((f,j)=>keep[j]&&j!==i),oTop=Math.min(...oth.map(f=>f[0]));if(e[1]-e[0]<H*.4&&e[1]<=oTop+H*.08){keep[i]=false;ch=true;break}}}
+  let a=1e9,b=-1e9;bx.forEach((e,i)=>{if(keep[i]){a=Math.min(a,e[0]);b=Math.max(b,e[1])}});return a<b?[a,b]:gExt(g)}
 function normSizes(p){if(p.builtin||!p.glyphs)return;const cl={};for(const k in NZK)cl[k]=[];
-  for(const c in p.glyphs){const k=Object.keys(NZK).find(k=>NZK[k].includes(c));for(const g of p.glyphs[c]){defH(g,'_n',null);if(!k||(g.k!=='s'&&g.k!=='b'))continue;const e=gExt(g);if(e&&e[1]>e[0])cl[k].push([g,e[0],e[1]])}}
+  for(const c in p.glyphs){const k=Object.keys(NZK).find(k=>NZK[k].includes(c));for(const g of p.glyphs[c]){defH(g,'_n',null);if(!k||(g.k!=='s'&&g.k!=='b')||(g.k==='b'&&NZM.includes(c)))continue;const e=bodyExt(g);if(e&&e[1]>e[0])cl[k].push([g,e[0],e[1]])}}
   const med=a=>{const v=[...a].sort((x,y)=>x-y);return v.length?v[v.length>>1]:null},H=k=>cl[k].length>=3?med(cl[k].map(q=>q[2]-q[1])):null;
-  const mx=H('x'),T={x:mx};for(const k of['a','u','n','d','i','j']){const h=H(k);T[k]=h&&mx?clamp(h,mx*1.5,mx*3.2):h||(mx?mx*NZR[k]:null)}
+  const mx=H('x'),T={x:mx};for(const k of['a','u','n','d','j']){const h=H(k);T[k]=h&&mx?clamp(h,mx*1.5,mx*3.2):h||(mx?mx*NZR[k]:null)}
   const depth=med(cl.d.map(([g,a,b])=>{const h=b-a,f=T.d&&Math.abs(T.d/h-1)>.04?clamp(T.d/h*clamp(Math.pow(h/T.d,.08),.96,1.04),.3,2):1;return b*f}));
   for(const k in cl)for(const[g,y0,y1]of cl[k]){const h=y1-y0;let f=1;
     if(T[k]&&Math.abs(T[k]/h-1)>.04)f=clamp(T[k]/h*clamp(Math.pow(h/T[k],.08),.96,1.04),.3,2);   /* casi al tamaño típico, con un poco de variación natural */
@@ -696,7 +717,8 @@ function layout(text,prof,geo,o){
   const vary=mult=>({sc:mult*wS*clamp(1+gs()*.1*VS,.9,1.1),rot:wR+gs()*.24*VR,th:clamp(wT*(1+gs()*.75*VW),.5,1.9),fd:r()<.42*VI?.45+r()*.5:0,dry:r()<.12*VI?.35+r()*.55:0,ink:wI});
   function word(chars,mult,st,indent,base){newWord();
     const gl=chars.map(ch=>{const g=pick(prof,ch,r);return{g,...vary(mult)}});
-    let w=0;for(const q of gl)w+=q.g.a*q.sc*U+o.ls*U;
+    let w=0;gl.forEach((q,i)=>{const d=q.g.a*q.sc*U+o.ls*U,n=gl[i+1];let k=n?kernAdv(q.g,q.sc*U,n.g,n.sc*U,o.slant||0,U*(.06+o.ls)*(q.sc+n.sc)/2):null;
+      if(k!=null)k=clamp(k,Math.min(d,U*.12*q.sc),d*1.25);q.nx=k??d;w+=q.nx});
     return{gl,w,col:colOf(st.col||base),hl:!!st.hl,ul:!!(st.ul||st.tu),b:!!st.b,mult,indent}}
   function place(wd){
     if(stop){over+=wd.gl.length;return}
@@ -712,7 +734,7 @@ function layout(text,prof,geo,o){
       if(prev&&VJ>0&&!prev.fd&&!it.dry&&r()<pj){const a=gEnds(prev.g),b=gEnds(it.g);if(a&&b&&a.ex&&b.en){const A=itPt(prev,a.ex),B=itPt(it,b.en),dx=B[0]-A[0],dy=B[1]-A[1];
         if(dx>-U*.04&&dx<U*.62&&(Math.abs(dy)<U*.16||a.ex[1]>-.25&&b.en[1]>-.28&&Math.abs(dy)<U*.42)){const sag=U*(.03+r()*.05);page().decos.push({t:'join',pts:[A,[A[0]+dx*.45,Math.max(A[1],B[1])+sag],B],col:wd.col,U,k:(prev.s/U+it.s/U)/2*((prev.th||1)+(it.th||1))/2*(wd.b?1.7:1),al:Math.min(prev.al,it.al),sd:(r()*1e9)|0})}}}
       prev=it;
-      x+=w+o.ls*U+gs()*U*.11*VG+(r()<.07*VG?-U*.06:0)+(r()-.5)*U*.03*imp}
+      x+=q.nx+gs()*U*.035*VG+(r()<.05*VG?-U*.025:0)+(r()-.5)*U*.015*imp}
     lineHasText=true;
     const mk=(k,on,make)=>{if(!on){span[k]=null;return}const sp=span[k];if(sp&&sp.pg===p&&sp.li===li&&(k!=='u'||sp.col===wd.col)){sp.x1=x}else{const d=make();d.pg=p;d.li=li;page().decos.push(d);span[k]=d}};
     mk('h',wd.hl,()=>({t:'hl',x0:x0-U*.08,x1:x,y:Y(x0)+yoff,U:U*wd.mult,sd:(r()*1e9)|0}));
