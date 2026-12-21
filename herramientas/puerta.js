@@ -163,11 +163,274 @@ async function mcpStart(cfg) {
 }
 async function mcpStartAll() { for (const [, e] of mcp) if (e.client) e.client.close(); mcp.clear(); for (const c of mcpLoad().servers || []) if (c && c.name && c.enabled !== false) await mcpStart(c); }
 const mcpInfo = () => ({ archivo: MCP_FILE, servers: (mcpLoad().servers || []).map(c => { const e = mcp.get(c.name) || {}; return { name: c.name, command: c.command, args: c.args, url: c.url, enabled: c.enabled !== false, status: c.enabled === false ? 'apagado' : e.status || 'apagado', error: e.error || '', tools: (e.tools || []).map(x => ({ name: x.name, description: x.description || '', inputSchema: x.inputSchema || { type: 'object', properties: {} } })) }; }) });
+/* ---------- voz: audios con tu voz con NeuTTS Nano Spanish (Python en este PC) ---------- */
+const VOZ_DIR = path.join(process.env.APPDATA || process.env.HOME || '.', 'Scrito', 'voz');
+const VOZ_TOK = path.join(VOZ_DIR, 'hf_token.txt'), VOZ_PY = path.join(VOZ_DIR, 'voz.py'), VOZ_ENV = path.join(VOZ_DIR, 'env');
+const WIN = process.platform === 'win32';
+const VOZ = { proc: null, starting: null, jobs: new Map(), busy: 0, chain: Promise.resolve(), n: 0 };
+function runCmd(cmd, args, onLine, opt = {}) {
+  return new Promise(ok => {
+    let p; try { p = spawn(cmd, args, { windowsHide: true, ...opt }); } catch (e) { return ok({ code: -1, out: '' }); }
+    let out = ''; const eat = d => { const s = d.toString(); out += s; if (out.length > 2e5) out = out.slice(-1e5); if (onLine) s.split(/\r?\n/).forEach(l => l.trim() && onLine(l.trim())); };
+    if (p.stdout) p.stdout.on('data', eat); if (p.stderr) p.stderr.on('data', eat);
+    p.on('error', () => ok({ code: -1, out })); p.on('close', code => ok({ code, out }));
+  });
+}
+const venvPy = () => WIN ? path.join(VOZ_ENV, 'Scripts', 'python.exe') : path.join(VOZ_ENV, 'bin', 'python');
+async function findPython() {
+  // NeuTTS necesita Python 3.11, 3.12 o 3.13
+  const okv = async (cmd, pre) => { const r = await runCmd(cmd, [...pre, '-c', 'import sys;print(sys.version_info[0]*100+sys.version_info[1]);print(sys.executable)']); const [v, exe] = r.out.trim().split(/\r?\n/); return r.code === 0 && +v >= 311 && +v <= 313 ? exe.trim() : null; };
+  const tries = WIN ? [['py', ['-3.12']], ['py', ['-3.13']], ['py', ['-3.11']], ['python', []], ['python3', []]] : [['python3.12', []], ['python3.13', []], ['python3.11', []], ['python3', []]];
+  if (WIN) for (const v of ['312', '313', '311']) tries.push([path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Python', 'Python' + v, 'python.exe'), []]);
+  for (const [c, pre] of tries) { const exe = await okv(c, pre); if (exe) return exe; }
+  return null;
+}
+async function vozSetup(say) {
+  fs.mkdirSync(VOZ_DIR, { recursive: true });
+  fs.writeFileSync(VOZ_PY, VOZ_SRC);
+  const mark = path.join(VOZ_DIR, 'instalado-1.txt');
+  if (fs.existsSync(venvPy()) && fs.existsSync(mark)) return venvPy();
+  let py = await findPython();
+  if (!py && WIN) {
+    say('Instalando Python 3.12 en tu PC (solo la primera vez)…'); log('Voz: instalando Python 3.12 con winget');
+    await runCmd('winget', ['install', '-e', '--id', 'Python.Python.3.12', '--scope', 'user', '--silent', '--accept-package-agreements', '--accept-source-agreements'], l => log('  ' + l));
+    py = await findPython();
+  }
+  if (!py) throw new Error('Hace falta Python 3.12 en tu PC. Instálalo desde python.org y vuelve a probar.');
+  if (!fs.existsSync(venvPy())) { say('Preparando la voz en tu PC (solo la primera vez)…'); const r = await runCmd(py, ['-m', 'venv', VOZ_ENV]); if (r.code !== 0) throw new Error('No se pudo preparar Python: ' + r.out.slice(-300)); }
+  say('Instalando NeuTTS en tu PC (solo la primera vez, puede tardar 10 minutos)…'); log('Voz: instalando NeuTTS (pip)');
+  await runCmd(venvPy(), ['-m', 'pip', 'install', '--upgrade', 'pip'], null);
+  let last = 0;
+  const r = await runCmd(venvPy(), ['-m', 'pip', 'install', 'neutts==1.4.1', 'huggingface_hub'], l => { log('  ' + l.slice(0, 160)); const m = /^(Collecting|Downloading|Installing collected)\s+(\S+)/.exec(l); if (m && Date.now() - last > 1500) { last = Date.now(); say('Instalando NeuTTS en tu PC: ' + m[2].replace(/-\d.*$/, '') + '… (solo la primera vez)'); } });
+  if (r.code !== 0) throw new Error('No se pudo instalar NeuTTS: ' + r.out.slice(-400));
+  fs.writeFileSync(mark, new Date().toISOString());
+  return venvPy();
+}
+function vozStart(say) {
+  if (VOZ.proc) return Promise.resolve(VOZ.proc);
+  if (VOZ.starting) return VOZ.starting;
+  VOZ.starting = (async () => {
+    const py = await vozSetup(say);
+    let tok = ''; try { tok = fs.readFileSync(VOZ_TOK, 'utf8').trim(); } catch (e) {}
+    const env = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1', HF_HUB_DISABLE_TELEMETRY: '1' }; if (tok) env.HF_TOKEN = tok;
+    const p = spawn(py, [VOZ_PY], { windowsHide: true, env, stdio: ['pipe', 'pipe', 'pipe'] });
+    await new Promise((ok, ko) => {
+      let buf = '', ready = false;
+      p.stdout.on('data', d => { buf += d.toString(); let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l) continue; let m; try { m = JSON.parse(l); } catch (e) { continue; } if (m.listo) { ready = true; ok(); continue; } const j = VOZ.jobs.get(m.id); if (j) j(m); } });
+      p.stderr.on('data', d => String(d).split(/\r?\n/).forEach(l => l.trim() && log('  voz: ' + l.trim().slice(0, 200))));
+      p.on('error', e => { if (!ready) ko(e); });
+      p.on('close', () => { VOZ.proc = null; for (const [, j] of VOZ.jobs) j({ error: 'La voz se ha cerrado de golpe. Vuelve a probar.' }); VOZ.jobs.clear(); if (!ready) ko(new Error('No se pudo arrancar la voz.')); });
+    });
+    VOZ.proc = p; log('Voz lista'); return p;
+  })().finally(() => { VOZ.starting = null; });
+  return VOZ.starting;
+}
+async function vozApi(req, res) {
+  let b; try { b = JSON.parse((await readBody(req)).toString() || '{}'); } catch (e) { return json(res, 400, { error: { message: 'Formato incorrecto' } }); }
+  if (!b.audio || !b.text) return json(res, 400, { error: { message: 'Falta el audio o el texto' } });
+  if (b.hf_token) { // el token de Hugging Face se guarda solo en este PC
+    if (!/^hf_[A-Za-z0-9]{20,}$/.test(String(b.hf_token).trim())) return json(res, 400, { error: { message: 'Ese token de Hugging Face no parece válido (empieza por hf_).' } });
+    fs.mkdirSync(VOZ_DIR, { recursive: true }); fs.writeFileSync(VOZ_TOK, String(b.hf_token).trim());
+    if (VOZ.proc) { VOZ.proc.kill(); VOZ.proc = null; }
+  }
+  res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' });
+  let gone = false; res.on('close', () => { if (!res.writableEnded) gone = true; });
+  const say = m => { if (!gone) res.write(JSON.stringify({ voz_estado: m }) + '\n'); };
+  const fin = o => { if (!gone) { res.write(JSON.stringify(o) + '\n'); res.end(); } };
+  VOZ.busy++; lastAct = Date.now();
+  if (VOZ.busy > 1) say('Esperando turno…');
+  const run = async () => {
+    if (gone) return;
+    try {
+      const p = await vozStart(say); const id = 'v' + (++VOZ.n);
+      const r = await new Promise(ok => { VOZ.jobs.set(id, m => { if (m.estado) { say(m.estado); return; } VOZ.jobs.delete(id); ok(m); }); p.stdin.write(JSON.stringify({ id, audio: b.audio, text: String(b.text) }) + '\n'); });
+      if (r.error) fin({ error: { message: r.error, code: r.code || '' } }); else fin({ audio: r.wav, ref_text: r.ref_text });
+    } catch (e) { fin({ error: { message: String(e.message || e).slice(0, 600) } }); }
+  };
+  VOZ.chain = VOZ.chain.then(run).finally(() => { VOZ.busy--; lastAct = Date.now(); });
+}
+const VOZ_SRC = String.raw`# Voz de Scrito: crea audios con tu voz usando NeuTTS Nano Spanish (todo en tu PC).
+# Lo arranca la puerta (puerta.js). Recibe trabajos por la entrada estandar, una linea JSON cada uno,
+# y contesta por la salida estandar con lineas JSON: {"id","estado"} mientras trabaja y {"id","wav"} o {"id","error"} al final.
+import sys, os, io, re, json, base64, hashlib, tempfile, traceback
+
+OUT = os.fdopen(os.dup(1), 'w', encoding='utf-8', buffering=1)
+sys.stdout = sys.stderr  # lo que impriman las librerias va a la consola, no al canal de respuestas
+
+
+def send(o):
+    OUT.write(json.dumps(o, ensure_ascii=False) + '\n')
+    OUT.flush()
+
+
+class UserErr(Exception):
+    pass
+
+
+import numpy as np
+
+TTS = None
+ASR = None
+REFS = {}
+SR_IN, SR_OUT = 16000, 24000
+
+
+def load(jid):
+    global TTS, ASR
+    if TTS is None:
+        send({'id': jid, 'estado': 'Cargando NeuTTS Nano Spanish (la primera vez se descarga, puede tardar unos minutos)…'})
+        from neutts import NeuTTS
+        TTS = NeuTTS(backbone_repo='neuphonic/neutts-nano-spanish', backbone_device='cpu',
+                     codec_repo='neuphonic/neucodec', codec_device='cpu')
+    if ASR is None:
+        send({'id': jid, 'estado': 'Cargando el reconocedor de voz (solo la primera vez)…'})
+        from transformers import pipeline
+        ASR = pipeline('automatic-speech-recognition', model='openai/whisper-small', device='cpu')
+
+
+def read_audio(raw):
+    import soundfile as sf
+    data, sr = sf.read(io.BytesIO(raw), dtype='float32', always_2d=True)
+    w = data.mean(axis=1)
+    if sr != SR_IN:
+        import librosa
+        w = librosa.resample(w, orig_sr=sr, target_sr=SR_IN)
+    return np.ascontiguousarray(w, dtype=np.float32)
+
+
+def trim(w, sr):
+    """quita el silencio del principio y del final y se queda con 15 s como mucho"""
+    if not len(w):
+        return w
+    fr = int(sr * .02)
+    n = len(w) // fr
+    if n < 3:
+        return w
+    e = np.sqrt((w[:n * fr].reshape(n, fr) ** 2).mean(axis=1))
+    th = max(e.max() * .05, 1e-3)
+    on = np.where(e > th)[0]
+    if not len(on):
+        return w
+    a = max(0, on[0] * fr - int(sr * .15))
+    b = min(len(w), (on[-1] + 1) * fr + int(sr * .2))
+    return w[a:b][:sr * 15]
+
+
+def chunks(text, maxc=220):
+    text = re.sub(r'\s+', ' ', text).strip()
+    out, cur = [], ''
+    for s in re.split(r'(?<=[.!?…;:])\s+', text):
+        while len(s) > maxc:  # frase demasiado larga: se corta por una coma o un espacio
+            cut = max(s.rfind(', ', 0, maxc), s.rfind(' ', 0, maxc))
+            cut = cut if cut > maxc // 3 else maxc
+            part, s = s[:cut + 1].strip(), s[cut + 1:].strip()
+            if cur:
+                out.append(cur)
+                cur = ''
+            out.append(part)
+        if cur and len(cur) + 1 + len(s) > maxc:
+            out.append(cur)
+            cur = s
+        else:
+            cur = (cur + ' ' + s).strip()
+    if cur:
+        out.append(cur)
+    return [c for c in out if re.search(r'\w', c)]
+
+
+def to_wav(y, sr):
+    import soundfile as sf
+    b = io.BytesIO()
+    sf.write(b, y, sr, format='WAV', subtype='PCM_16')
+    return b.getvalue()
+
+
+def job(m):
+    jid = m.get('id')
+    text = str(m.get('text') or '').strip()
+    if not text:
+        raise UserErr('Escribe el texto que quieres oír.')
+    if len(text) > 3000:
+        raise UserErr('El texto es demasiado largo (máximo 3000 letras).')
+    load(jid)
+    raw = base64.b64decode(m.get('audio') or '')
+    key = hashlib.sha1(raw).hexdigest()
+    if key not in REFS:
+        try:
+            w = trim(read_audio(raw), SR_IN)
+        except Exception:
+            raise UserErr('No se pudo leer el audio con tu voz.')
+        if len(w) < SR_IN * 2.5:
+            raise UserErr('El audio con tu voz es muy corto: hacen falta al menos 3 segundos hablando.')
+        send({'id': jid, 'estado': 'Escuchando tu voz…'})
+        ref_text = ASR({'raw': w, 'sampling_rate': SR_IN},
+                       generate_kwargs={'language': 'spanish', 'task': 'transcribe'})['text'].strip()
+        if len(re.sub(r'\W', '', ref_text)) < 3:
+            raise UserErr('No se entiende lo que dices en el audio. Prueba con otro en el que se te oiga claro.')
+        fd, tmp = tempfile.mkstemp(suffix='.wav')
+        os.close(fd)
+        try:
+            import soundfile as sf
+            sf.write(tmp, w, SR_IN)
+            codes = TTS.encode_reference(tmp)
+        finally:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        if len(REFS) >= 4:
+            REFS.pop(next(iter(REFS)))
+        REFS[key] = (codes, ref_text)
+    codes, ref_text = REFS[key]
+    parts = chunks(text)
+    if not parts:
+        raise UserErr('El texto no tiene nada que leer.')
+    out = []
+    gap = np.zeros(int(SR_OUT * .28), dtype=np.float32)
+    for i, p in enumerate(parts):
+        send({'id': jid, 'estado': f'Creando el audio ({i + 1} de {len(parts)})…' if len(parts) > 1 else 'Creando el audio…'})
+        y = np.asarray(TTS.infer(p, codes, ref_text), dtype=np.float32).reshape(-1)
+        if out:
+            out.append(gap)
+        out.append(y)
+    y = np.concatenate(out)
+    pk = float(np.abs(y).max()) if len(y) else 0
+    if pk > .99:
+        y = y * (.99 / pk)
+    send({'id': jid, 'wav': base64.b64encode(to_wav(y, SR_OUT)).decode('ascii'), 'ref_text': ref_text})
+
+
+def main():
+    send({'listo': True})
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            m = json.loads(line)
+        except Exception:
+            continue
+        jid = m.get('id')
+        try:
+            job(m)
+        except UserErr as e:
+            send({'id': jid, 'error': str(e)})
+        except Exception as e:
+            traceback.print_exc()
+            msg = f'{type(e).__name__}: {e}'
+            gated = re.search(r'gated|401|403|unauthori[sz]ed|restricted|access to model|awaiting', msg, re.I)
+            send({'id': jid, 'error': msg[:600], 'code': 'hf_token' if gated else ''})
+
+
+if __name__ == '__main__':
+    main()
+`;
 const isLocal = req => !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-proto'] && !req.headers['ngrok-trace-id'] && /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
 function json(res, code, obj) { if (res.headersSent) return; res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); }
 async function scritoApi(req, res, u) {
   try {
     if (u.pathname === '/scrito/search') { const q = u.searchParams.get('q') || ''; if (!q.trim()) return json(res, 400, { error: { message: 'Falta la búsqueda' } }); return json(res, 200, { results: await search(q, Math.min(10, +u.searchParams.get('n') || 6)) }); }
+    if (u.pathname === '/scrito/voz' && req.method === 'POST') return vozApi(req, res);
     if (u.pathname === '/scrito/fetch') return json(res, 200, await readPage(u.searchParams.get('url') || ''));
     if (u.pathname === '/scrito/mcp' && req.method === 'GET') return json(res, 200, { ...mcpInfo(), local: isLocal(req) });
     if (u.pathname === '/scrito/mcp/call' && req.method === 'POST') {
@@ -198,7 +461,7 @@ function next() {
 const server = http.createServer(async (req, res) => {
   cors(res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-  if (req.url === '/scrito/ping') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true, cola: queue.length, trabajando: running, idle: (running || queue.length) ? 0 : Math.floor((Date.now() - lastAct) / 1000) })); }
+  if (req.url === '/scrito/ping') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true, cola: queue.length, trabajando: running, idle: (running || queue.length || VOZ.busy) ? 0 : Math.floor((Date.now() - lastAct) / 1000) })); }
   const ip = ipOf(req), until = blocked(ip);
   if (lockdown > Date.now() && !trusted.has(ip)) return send(res, 429, 'Ahora mismo no se aceptan conexiones nuevas. Prueba más tarde.');
   if (until) { res.setHeader('Retry-After', Math.ceil((until - Date.now()) / 1000)); return send(res, 429, 'Demasiados intentos con una clave incorrecta. Espera media hora.'); }
@@ -251,4 +514,4 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 0; server.headersTimeout = 60e3;
 server.listen(PORT, '127.0.0.1', () => { log(`Puerta de Scrito lista en el puerto ${PORT} -> ${TARGET.origin}. Una tarea cada vez, las demas esperan su turno.`); mcpStartAll(); });
-process.on('exit', () => { for (const [, e] of mcp) if (e.client) e.client.close(); });
+process.on('exit', () => { for (const [, e] of mcp) if (e.client) e.client.close(); if (VOZ.proc) VOZ.proc.kill(); });
