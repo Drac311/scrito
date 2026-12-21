@@ -1,7 +1,9 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableDelayedExpansion
-title IA para Scrito
+set "SCRITO_VER=2026-12-17"
+title IA para Scrito  (version !SCRITO_VER!)
+set "SELF=%~f0"
 cd /d "%~dp0"
 rem Los ajustes (y la clave) se guardan en tu usuario, asi no cambian aunque muevas o vuelvas a descargar este archivo
 set "CFGDIR=%APPDATA%\Scrito"
@@ -11,7 +13,7 @@ if not exist "%CFG%" if exist "%~dp0scrito-ia.cfg" copy /y "%~dp0scrito-ia.cfg" 
 
 echo.
 echo  ==============================================
-echo     IA local para Scrito  (con ngrok)
+echo     IA local para Scrito  (con ngrok)   v!SCRITO_VER!
 echo  ==============================================
 echo.
 
@@ -33,7 +35,7 @@ if not defined NG (
 )
 if not defined NG (
   echo  Descargalo de https://ngrok.com/download , descomprime ngrok.exe junto a este archivo y vuelve a abrirlo.
-  pause
+  call :pausa
   exit /b 1
 )
 rem --- authtoken de ngrok: se le pregunta a ngrok donde tiene su configuracion ---
@@ -87,7 +89,7 @@ if not defined NODE (
 )
 if not defined NODE (
   echo  Instala Node.js desde https://nodejs.org ^(version LTS^) y vuelve a abrir este archivo.
-  pause
+  call :pausa
   exit /b 1
 )
 
@@ -111,6 +113,15 @@ if not errorlevel 1 (
   start "Ollama (no cierres esta ventana)" /min cmd /c "set OLLAMA_ORIGINS=*&& ollama serve"
   set /a tries=0
   call :esperaOllama
+)
+
+rem --- si lo vuelve a abrir el lanzador (tras actualizar), se usa el mismo modelo sin preguntar ---
+if defined SCRITO_AUTO if defined LAST_MODEL (
+  set "KIND=!LAST_KIND!"
+  set "MODEL=!LAST_MODEL!"
+  echo  Volviendo a abrir con el mismo modelo: !LAST_MODEL!
+  if "!LAST_KIND!"=="ollama" if defined HAS_OLLAMA goto usarOllama
+  if not "!LAST_KIND!"=="ollama" if exist "!LAST_MODEL!" goto usarGguf
 )
 
 rem =====================================================================
@@ -163,7 +174,7 @@ if !n!==0 (
   set "EXTRA_DIR=!EXTRA_DIR:"=!"
   call :guardarCfg
   echo  Vuelve a abrir este archivo.
-  pause
+  call :pausa
   exit /b 0
 )
 echo  Modelos disponibles:
@@ -180,7 +191,7 @@ if /i "!SEL!"=="C" (
   set "EXTRA_DIR=!EXTRA_DIR:"=!"
   call :guardarCfg
   echo  Guardado. Vuelve a abrir este archivo para verlos.
-  pause
+  call :pausa
   exit /b 0
 )
 if not defined SEL goto lista
@@ -189,6 +200,10 @@ if !SEL! lss 1 goto lista
 if !SEL! gtr !n! goto lista
 set "KIND=!k%SEL%!"
 set "MODEL=!m%SEL%!"
+set "LAST_KIND=!KIND!"
+set "LAST_MODEL=!MODEL!"
+set "LAST_MMPROJ="
+call :guardarCfg
 if "!KIND!"=="ollama" goto usarOllama
 goto usarGguf
 
@@ -223,7 +238,7 @@ if not defined LS (
   echo.
   echo  Descargalo de https://github.com/ggml-org/llama.cpp/releases  ^(un .zip "bin-win"^),
   echo  descomprimelo en tu carpeta de usuario o en Descargas y vuelve a abrir este archivo.
-  pause
+  call :pausa
   exit /b 1
 )
 call :guardarCfg
@@ -231,6 +246,8 @@ for %%f in ("!MODEL!") do (set "SHOWNAME=%%~nf" & set "MDIR=%%~dpf")
 
 rem --- proyector de vision (mmproj): en la carpeta del modelo o en las de encima ---
 set "MMPROJ="
+if defined SCRITO_AUTO if defined LAST_MMPROJ if exist "!LAST_MMPROJ!" set "MMPROJ=!LAST_MMPROJ!"
+if defined MMPROJ goto conMmproj
 set /a pk=0
 for %%u in ("!MDIR!." "!MDIR!.." "!MDIR!..\..") do if !pk!==0 for %%g in ("%%~fu\*mmproj*.gguf") do (
   set /a pk+=1
@@ -242,7 +259,7 @@ if !pk! gtr 1 (
   echo  Hay varios archivos mmproj ^(para ver imagenes^):
   for /l %%i in (1,1,!pk!) do for %%g in ("!p%%i!") do echo    %%i. %%~nxg
   set "SELP="
-  set /p "SELP=  Elige uno (Intro = el 1): "
+  if not defined SCRITO_AUTO set /p "SELP=  Elige uno (Intro = el 1): "
   if not defined SELP set "SELP=1"
   for %%i in (!SELP!) do if defined p%%i set "MMPROJ=!p%%i!"
 )
@@ -258,9 +275,12 @@ if not defined MMPROJ (
   echo  No la he encontrado sola. Si sabes de que repositorio de Hugging Face es el modelo
   echo  ^(por ejemplo unsloth/Qwen4-35B-A3B-GGUF^), pegalo aqui. Intro para seguir sin imagenes.
   set "REPO="
-  set /p "REPO=  Repositorio: "
+  if not defined SCRITO_AUTO set /p "REPO=  Repositorio: "
   if defined REPO call :bajarMmproj "!REPO!"
 )
+:conMmproj
+set "LAST_MMPROJ=!MMPROJ!"
+call :guardarCfg
 set "VISION="
 if defined MMPROJ (
   set "VISION=--mmproj "!MMPROJ!""
@@ -276,7 +296,7 @@ set "BACK_HEALTH=http://127.0.0.1:8080/health"
 call :arrancarLlama
 if errorlevel 1 (
   echo  llama-server no arranca. Mira su ventana para ver el error.
-  pause
+  call :pausa
   exit /b 1
 )
 set "TARGET=http://127.0.0.1:8080"
@@ -291,12 +311,12 @@ set "PUERTA=%CFGDIR%\puerta.js"
 set "PUERTA_PID=%CFGDIR%\puerta.pid"
 set "PUERTA_PORT=8787"
 set "BATF=%~f0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(Get-Content -LiteralPath $env:BATF -Raw) -split ('#JS'+'-START#'); [IO.File]::WriteAllText($env:PUERTA, $s[1])"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(Get-Content -LiteralPath $env:BATF -Raw) -split '\n#JS-START#\r?\n'; [IO.File]::WriteAllText($env:PUERTA, $s[$s.Length-1].Trim())"
 set "BACK_TARGET=!TARGET!"
 call :arrancarPuerta
 if errorlevel 1 (
   echo  La cola de turnos no arranca. Mira su ventana para ver el error.
-  pause
+  call :pausa
   exit /b 1
 )
 set "TARGET=http://127.0.0.1:8787"
@@ -308,7 +328,7 @@ set "HOSTH=!TARGET:http://=!"
 call :arrancarNgrok
 if not defined URL (
   echo  ngrok no arranca. Mira su ventana para ver el error.
-  pause
+  call :pausa
   exit /b 1
 )
 if defined NGROK_URL if /i not "!URL!"=="!NGROK_URL!" echo  Aviso: ngrok te ha dado otra direccion distinta de la de siempre.
@@ -329,13 +349,15 @@ echo   Si usas otro navegador o el movil, copialas en
 echo   "Conexion con tu IA" ^(la URL ya esta copiada^).
 echo  ----------------------------------------------
 echo.
-if defined PROTEGIDO (start "" "https://drac311.github.io/scrito/?ai=!URL!&k=!SCRITO_KEY!#foto") else (start "" "https://drac311.github.io/scrito/?ai=!URL!#foto")
+if not defined SCRITO_AUTO if defined PROTEGIDO (start "" "https://drac311.github.io/scrito/?ai=!URL!&k=!SCRITO_KEY!#foto")
+if not defined SCRITO_AUTO if not defined PROTEGIDO start "" "https://drac311.github.io/scrito/?ai=!URL!#foto"
 echo  Si varias personas piden tareas a la vez, van por turnos.
 echo  Deja esta ventana abierta mientras uses Scrito.
 echo.
 echo  Esta ventana vigila que todo siga abierto:
 echo    - si algo se cierra o deja de responder, lo vuelve a abrir solo;
-echo    - tras 20 minutos sin que nadie lo use, lo reinicia todo para que no se quede colgado;
+echo    - tras 20 minutos sin que nadie lo use, lo reinicia todo para que no se quede colgado
+if defined SCRITO_LAUNCHER echo      y, si hay una version nueva en GitHub, se actualiza sola;
 echo    - mientras este abierta, el PC no se suspende.
 echo  Cuando acabes, pulsa A aqui para apagarlo todo.
 echo.
@@ -369,6 +391,12 @@ if not defined NGV (
   goto vigilar
 )
 if "!BUSY!"=="0" if !PING! geq !IDLE_MAX! (
+  call :hayVersion
+  if defined NUEVA (
+    echo  [!time:~0,5!] Hay una version nueva del servidor en GitHub: la instalo y lo vuelvo a abrir...
+    call :apagarTodo
+    exit /b 3
+  )
   echo  [!time:~0,5!] 20 minutos sin actividad: reinicio todo para que siga fresco...
   call :arrancarIA
   call :arrancarPuerta
@@ -379,12 +407,33 @@ if "!BUSY!"=="0" if !PING! geq !IDLE_MAX! (
 goto vigilar
 
 :apagar
+call :apagarTodo
+echo  Apagado.
+timeout /t 2 /nobreak >nul
+exit /b 0
+
+:apagarTodo
 taskkill /f /im ngrok.exe >nul 2>&1
 taskkill /f /im llama-server.exe >nul 2>&1
 if exist "%PUERTA_PID%" for /f %%i in ('type "%PUERTA_PID%"') do taskkill /f /pid %%i >nul 2>&1
 if exist "%CFGDIR%\despierto.pid" for /f %%i in ('type "%CFGDIR%\despierto.pid"') do taskkill /f /pid %%i >nul 2>&1
-echo  Apagado.
-timeout /t 2 /nobreak >nul
+if "!SERVER!"=="Ollama" taskkill /f /im ollama.exe >nul 2>&1
+exit /b 0
+
+:pausa
+if not defined SCRITO_AUTO pause
+exit /b 0
+
+:hayVersion
+rem Solo si lo abrio el lanzador: compara este archivo con el que hay en GitHub
+set "NUEVA="
+if not defined SCRITO_LAUNCHER exit /b 0
+set "NV=%TEMP%\scrito-servidor-nuevo.bat"
+del "!NV!" >nul 2>&1
+curl -fsSL --max-time 40 -o "!NV!" "https://raw.githubusercontent.com/Drac311/scrito/main/herramientas/Abrir%%20IA%%20para%%20Scrito.bat?t=!random!!random!" >nul 2>&1
+if not exist "!NV!" exit /b 0
+findstr /c:"SCRITO_VER=" "!NV!" >nul 2>&1 || exit /b 0
+fc /b "!SELF!" "!NV!" >nul 2>&1 || set "NUEVA=1"
 exit /b 0
 
 rem =====================================================================
@@ -496,6 +545,9 @@ exit /b 0
 >> "%CFG%" echo SCRITO_KEY=!SCRITO_KEY!
 >> "%CFG%" echo NGROK_OK=!NGROK_OK!
 >> "%CFG%" echo NGROK_URL=!NGROK_URL!
+>> "%CFG%" echo LAST_KIND=!LAST_KIND!
+>> "%CFG%" echo LAST_MODEL=!LAST_MODEL!
+>> "%CFG%" echo LAST_MMPROJ=!LAST_MMPROJ!
 exit /b 0
 
 :buscarNgrok
@@ -635,7 +687,7 @@ rem  Busca el mmproj del modelo en Hugging Face y lo descarga junto al modelo
 :bajarMmproj
 set "REPO=%~1"
 set "BATF=%~f0"
-for /f "tokens=1,* delims==" %%a in ('powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(Get-Content -LiteralPath $env:BATF -Raw) -split ('#PS'+'-START#'); iex (($s[1] -split ('#JS'+'-START#'))[0])"') do if "%%a"=="MMPROJ" set "MMPROJ=%%b"
+for /f "tokens=1,* delims==" %%a in ('powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(Get-Content -LiteralPath $env:BATF -Raw) -split '\n#PS-START#\r?\n'; iex (($s[$s.Length-1] -split '\n#JS-START#\r?\n')[0])"') do if "%%a"=="MMPROJ" set "MMPROJ=%%b"
 exit /b 0
 
 rem  (lo de abajo es PowerShell, lo usa :bajarMmproj; el .bat nunca llega aqui)
@@ -669,7 +721,7 @@ foreach ($c in $cands) {
 // Puerta de Scrito: cola de turnos y proteccion de la clave delante de tu IA local.
 // La arranca «Abrir IA para Scrito.bat». No necesita instalar nada aparte de Node.js.
 'use strict';
-const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
+const http = require('http'), crypto = require('crypto'), fs = require('fs'), path = require('path'), dns = require('dns').promises, net = require('net'), { spawn } = require('child_process');
 const TARGET = new URL(process.env.TARGET || 'http://127.0.0.1:11434');
 const KEY = process.env.SCRITO_KEY || '';
 const PORT = +process.env.PUERTA_PORT || 8787;
@@ -730,10 +782,31 @@ function upstream(method, path, body, headers) {
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const ent = s => String(s).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
 const strip = s => ent(String(s).replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+// «leer_pagina» no puede abrir direcciones de tu casa (router, la propia IA, otros PC): solo internet
+function privateIp(ip) {
+  if (net.isIPv4(ip)) { const [a, b] = ip.split('.').map(Number);
+    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }
+  const v = ip.toLowerCase(); if (v.startsWith('::ffff:')) return privateIp(v.slice(7));
+  return v === '::1' || v === '::' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80');
+}
+async function checkHost(u) {
+  if (!/^https?:$/.test(u.protocol)) throw new Error('La dirección tiene que empezar por http:// o https://');
+  const h = u.hostname.replace(/^\[|\]$/g, ''); if (/^localhost$/i.test(h) || h.endsWith('.local')) throw new Error('Esa dirección es de tu red de casa: no se puede abrir.');
+  const ips = net.isIP(h) ? [h] : (await dns.lookup(h, { all: true })).map(x => x.address);
+  if (!ips.length || ips.some(privateIp)) throw new Error('Esa dirección es de tu red de casa: no se puede abrir.');
+}
 async function getText(url, ms = 15000, max = 3e6) {
   const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
-  try { const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8' }, signal: ac.signal, redirect: 'follow' });
-    const buf = Buffer.from(await r.arrayBuffer()); return { status: r.status, type: r.headers.get('content-type') || '', url: r.url, text: buf.subarray(0, max).toString('utf8') };
+  try {
+    let u = new URL(url), r;
+    for (let hop = 0; ; hop++) { // las redirecciones se siguen a mano, comprobando cada salto
+      await checkHost(u);
+      r = await fetch(u, { headers: { 'User-Agent': UA, 'Accept-Language': 'es-ES,es;q=0.9,en;q=0.8' }, signal: ac.signal, redirect: 'manual' });
+      const loc = r.headers.get('location');
+      if (r.status >= 300 && r.status < 400 && loc && hop < 5) { u = new URL(loc, u); continue; }
+      break;
+    }
+    const buf = Buffer.from(await r.arrayBuffer()); return { status: r.status, type: r.headers.get('content-type') || '', url: String(u), text: buf.subarray(0, max).toString('utf8') };
   } finally { clearTimeout(tm); }
 }
 async function search(q, n = 6) {
@@ -810,7 +883,7 @@ async function mcpStart(cfg) {
 }
 async function mcpStartAll() { for (const [, e] of mcp) if (e.client) e.client.close(); mcp.clear(); for (const c of mcpLoad().servers || []) if (c && c.name && c.enabled !== false) await mcpStart(c); }
 const mcpInfo = () => ({ archivo: MCP_FILE, servers: (mcpLoad().servers || []).map(c => { const e = mcp.get(c.name) || {}; return { name: c.name, command: c.command, args: c.args, url: c.url, enabled: c.enabled !== false, status: c.enabled === false ? 'apagado' : e.status || 'apagado', error: e.error || '', tools: (e.tools || []).map(x => ({ name: x.name, description: x.description || '', inputSchema: x.inputSchema || { type: 'object', properties: {} } })) }; }) });
-const isLocal = req => !req.headers['x-forwarded-for'] && /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
+const isLocal = req => !req.headers['x-forwarded-for'] && !req.headers['x-forwarded-proto'] && !req.headers['ngrok-trace-id'] && /^(::1|127\.|::ffff:127\.)/.test(req.socket.remoteAddress || '');
 function json(res, code, obj) { if (res.headersSent) return; res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); }
 async function scritoApi(req, res, u) {
   try {
@@ -835,11 +908,11 @@ async function scritoApi(req, res, u) {
 }
 
 /* ---------- cola de turnos ---------- */
-const queue = []; let running = 0, served = 0;
+const queue = []; let running = 0;
 let lastAct = Date.now(); // última vez que alguien la usó (la vigilancia del .bat reinicia tras 20 min sin uso)
 function positions() { queue.forEach((j, i) => j.tell(i + 1)); }
 function next() {
-  while (running < PARALLEL && queue.length) { const j = queue.shift(); running++; positions(); j.go(() => { running--; served++; lastAct = Date.now(); next(); }); }
+  while (running < PARALLEL && queue.length) { const j = queue.shift(); running++; positions(); j.go(() => { running--; lastAct = Date.now(); next(); }); }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -853,6 +926,9 @@ const server = http.createServer(async (req, res) => {
   fails.delete(ip); trusted.set(ip, Date.now()); lastAct = Date.now();
   const u0 = new URL(req.url, 'http://x'); if (u0.pathname.startsWith('/scrito/')) return scritoApi(req, res, u0);
   const hdr = { 'content-type': req.headers['content-type'] || 'application/json', accept: req.headers['accept'] || '*/*' };
+  // solo se deja pasar lo que usan Scrito y el chat: nadie con la clave puede borrar o descargar modelos
+  const ALLOW = req.method === 'POST' ? /^\/(v1\/chat\/completions|v1\/completions|chat\/completions|completion|api\/chat|api\/generate|api\/show)$/ : /^\/(v1\/models|models|api\/tags|api\/version|api\/ps|props|health)$/;
+  if (!(req.method === 'GET' || req.method === 'POST') || !ALLOW.test(u0.pathname)) return send(res, 403, 'Eso no está permitido desde fuera.');
 
   if (req.method !== 'POST') { // listar modelos y similares: no pasan por la cola
     const u = upstream(req.method, req.url, null, hdr);
