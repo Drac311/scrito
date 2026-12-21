@@ -587,14 +587,14 @@ function gEnds(g){if(g._ep!==undefined)return g._ep;let ep=null;
 /* tamaño y alineado automáticos: cada letra se escala hacia el tamaño típico de su tipo
    (minúsculas, altas, con rabito) y se apoya en el renglón, sin tocar las letras guardadas */
 function nz(g){const n=NORM&&g._n;if(!n||(Math.abs(n.s-1)<.005&&Math.abs(n.dy)<.004))return g;if(!g._z||g._z.s!==n.s||g._z.dy!==n.dy)defH(g,'_z',{k:'z',b:g,s:n.s,dy:n.dy,a:g.a*n.s});return g._z}
-const NZK={x:'acemnorsuvwxzñ',a:'bdhklt',u:'ABCDEFGHIJKLMNOPQRSTUVWXYZÑ',n:'0123456789',d:'gpqy',j:'jf',i:'iáéíóúüÁÉÍÓÚ'},NZR={x:1,a:2.2,u:2.2,n:2.1,d:2.1};
+const NZK={x:'acemnorsuvwxzñ',a:'bdhklt',u:'ABCDEFGHIJKLMNOPQRSTUVWXYZÑ',n:'0123456789',d:'gpqy',j:'jf',i:'iáéíóúüÁÉÍÓÚ'},NZR={x:1,a:2.2,u:2.2,n:2.1,d:2.1,i:1.7,j:2.4};
 function normSizes(p){if(p.builtin||!p.glyphs)return;const cl={};for(const k in NZK)cl[k]=[];
   for(const c in p.glyphs){const k=Object.keys(NZK).find(k=>NZK[k].includes(c));for(const g of p.glyphs[c]){defH(g,'_n',null);if(!k||(g.k!=='s'&&g.k!=='b'))continue;const e=gExt(g);if(e&&e[1]>e[0])cl[k].push([g,e[0],e[1]])}}
   const med=a=>{const v=[...a].sort((x,y)=>x-y);return v.length?v[v.length>>1]:null},H=k=>cl[k].length>=3?med(cl[k].map(q=>q[2]-q[1])):null;
-  const mx=H('x'),T={x:mx};for(const k of['a','u','n','d']){const h=H(k);T[k]=h&&mx?clamp(h,mx*1.5,mx*3.2):h||(mx?mx*NZR[k]:null)}
-  const depth=med(cl.d.map(([g,a,b])=>{const h=b-a,f=T.d&&Math.abs(T.d/h-1)>.1?clamp(T.d/h*clamp(Math.pow(h/T.d,.15),.92,1.08),.3,2):1;return b*f}));
+  const mx=H('x'),T={x:mx};for(const k of['a','u','n','d','i','j']){const h=H(k);T[k]=h&&mx?clamp(h,mx*1.5,mx*3.2):h||(mx?mx*NZR[k]:null)}
+  const depth=med(cl.d.map(([g,a,b])=>{const h=b-a,f=T.d&&Math.abs(T.d/h-1)>.04?clamp(T.d/h*clamp(Math.pow(h/T.d,.08),.96,1.04),.3,2):1;return b*f}));
   for(const k in cl)for(const[g,y0,y1]of cl[k]){const h=y1-y0;let f=1;
-    if(T[k]&&Math.abs(T[k]/h-1)>.1)f=clamp(T[k]/h*clamp(Math.pow(h/T[k],.15),.92,1.08),.3,2);   /* casi al tamaño típico, con un poco de variación natural */
+    if(T[k]&&Math.abs(T[k]/h-1)>.04)f=clamp(T[k]/h*clamp(Math.pow(h/T[k],.08),.96,1.04),.3,2);   /* casi al tamaño típico, con un poco de variación natural */
     const bot=y1*f,desc=k==='d'||(k==='j'&&bot>.12);
     const dy=desc?(depth!=null?depth-bot:0):-bot;   /* las de rabito, todas igual de hondas; el resto, apoyadas en el renglón */
     g._n={s:+f.toFixed(4),dy:+dy.toFixed(4)}}}
@@ -692,8 +692,8 @@ function layout(text,prof,geo,o){
     x=L.x0+(r()-.5)*U*.25*imp;slope=(r()-.5)*.012*imp;yoff=(r()-.5)*U*.06*imp;lineHasText=false;lineAlign='l';span.h=span.u=null}
   nl();
   pick.last={};const VS=o.vs??.6,VR=o.vr??.6,VW=Math.pow(o.vw??.35,1.6),VG=o.vg??.5,VI=o.vi??.35,gs=()=>(r()+r()+r()-1.5)/1.5;let wS=1,wR=0,wT=1,wI=1;const VJ=o.vj??0;
-  const newWord=()=>{wS=1+gs()*.14*VS;wR=gs()*.1*VR;wT=1+gs()*.35*VW;wI=1-r()*.2*VI};
-  const vary=mult=>({sc:mult*wS*clamp(1+gs()*.34*VS,.7,1.35),rot:wR+gs()*.24*VR,th:clamp(wT*(1+gs()*.75*VW),.5,1.9),fd:r()<.42*VI?.45+r()*.5:0,dry:r()<.12*VI?.35+r()*.55:0,ink:wI});
+  const newWord=()=>{wS=1+gs()*.05*VS;wR=gs()*.1*VR;wT=1+gs()*.35*VW;wI=1-r()*.2*VI};
+  const vary=mult=>({sc:mult*wS*clamp(1+gs()*.1*VS,.9,1.1),rot:wR+gs()*.24*VR,th:clamp(wT*(1+gs()*.75*VW),.5,1.9),fd:r()<.42*VI?.45+r()*.5:0,dry:r()<.12*VI?.35+r()*.55:0,ink:wI});
   function word(chars,mult,st,indent,base){newWord();
     const gl=chars.map(ch=>{const g=pick(prof,ch,r);return{g,...vary(mult)}});
     let w=0;for(const q of gl)w+=q.g.a*q.sc*U+o.ls*U;
