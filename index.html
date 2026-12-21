@@ -72,6 +72,7 @@ input[type=color]{width:44px;height:40px;border:1px solid var(--line);border-rad
     <button data-t="letra" role="tab">Mi letra</button>
     <button data-t="guia" role="tab">Guía</button>
     <button data-t="tutorial" role="tab">Tutorial</button>
+    <button data-t="voz" role="tab">Voz</button>
     <button data-t="guardados" role="tab">Guardados</button>
   </nav>
 </claude-header>
@@ -431,6 +432,23 @@ b) (Math: 5/6 - 1/6 = 4/6 = 2/3)
   <div class="row" style="margin-top:12px"><button class="btn pri" id="tutGuia">Ir a la Guía</button></div>
 </section>
 <style>.tutv.pc{max-width:960px;aspect-ratio:16/9}.tutv{display:block;width:100%;max-width:400px;aspect-ratio:9/16;border-radius:16px;background:#1f3fbf;box-shadow:0 6px 24px rgba(0,0,0,.18)}</style>
+<section data-view="voz">
+  <p class="lead">Voz</p>
+  <div class="card" style="max-width:640px">
+    <label class="f"><b>Audio con tu voz</b><input type="file" id="vAud" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.webm"></label>
+    <audio id="vRef" controls class="hide" style="width:100%;margin-bottom:10px"></audio>
+    <label class="f"><b>Texto</b><textarea id="vTxt" rows="6" maxlength="3000" placeholder="Lo que quieres que diga tu voz"></textarea></label>
+    <div id="vTokBox" class="hide">
+      <label class="f"><b>Token de Hugging Face</b><input type="password" id="vTok" placeholder="hf_…" autocomplete="off" spellcheck="false"></label>
+      <p class="note" style="margin-top:0">Acepta las condiciones de <a href="https://huggingface.co/neuphonic/neutts-nano-spanish" target="_blank" rel="noopener">neutts-nano-spanish</a> y <a href="https://huggingface.co/neuphonic/neucodec" target="_blank" rel="noopener">neucodec</a> y crea un <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">token de lectura</a>. Se guarda solo en tu PC.</p>
+    </div>
+    <div class="row"><button class="btn pri" id="vGo">Crear audio</button><button class="btn hide" id="vStop">Parar</button><span class="note" id="vSt" aria-live="polite"></span></div>
+    <div id="vOutBox" class="hide" style="margin-top:14px">
+      <audio id="vOut" controls style="width:100%"></audio>
+      <div class="row" style="margin-top:8px"><a class="btn pri" id="vDl" download="voz-scrito.mp3" style="text-decoration:none">Descargar .mp3</a></div>
+    </div>
+  </div>
+</section>
 <section data-view="guardados">
   <p class="lead">Mis textos</p>
   <p class="sub" id="gWhere"></p>
@@ -458,7 +476,7 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}
 const debounce=(f,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(...a),ms)}};
 const loaded={};
 function loadScript(u){return loaded[u]||(loaded[u]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>{delete loaded[u];rej(new Error('No se pudo cargar '+u))};document.head.appendChild(s)}))}
-const LIB={pdf:'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',pdfjs:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',mam:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',zip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'};
+const LIB={pdf:'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',pdfjs:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',mam:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',zip:'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',lame:'https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js'};
 const lum=(r,g,b)=>.299*r+.587*g+.114*b;
 function median(arr,n){if(!n)return 1;const a=arr,k=n>>1;let lo=0,hi=n-1;while(hi>lo){const pv=a[(lo+hi)>>1];let i=lo,j=hi;while(i<=j){while(a[i]<pv)i++;while(a[j]>pv)j--;if(i<=j){const t=a[i];a[i]=a[j];a[j]=t;i++;j--}}if(k<=j)hi=j;else if(k>=i)lo=i;else break}return a[k]}
 function loadImg(src){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src})}
@@ -1701,7 +1719,43 @@ Una oración simple tiene (Underline: sujeto) y (Underline: predicado).
 $('#gTry').onclick=async()=>{await commitDoc();newDoc(DEMO_TXT);go('foto');toast('Ejemplo abierto en un texto nuevo')};
 
 /* ================= navegación ================= */
-const VIEWS=['foto','letra','guia','tutorial','guardados'];let curView='foto';
+/* ================= Voz: audios con tu voz (NeuTTS Nano Spanish en el PC, a través de la puerta) ================= */
+const VZ={ref:null,ctl:null,url:null};
+function wavEnc(f,sr){const n=f.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,f[i]))*32767,true);return b}
+function wavDec(ab){const v=new DataView(ab);let o=12,sr=24000,ch=1,bits=16,data=null;while(o+8<=v.byteLength){const id=String.fromCharCode(v.getUint8(o),v.getUint8(o+1),v.getUint8(o+2),v.getUint8(o+3)),sz=v.getUint32(o+4,true);
+    if(id==='fmt '){ch=v.getUint16(o+10,true);sr=v.getUint32(o+12,true);bits=v.getUint16(o+22,true)}else if(id==='data'){data=new Int16Array(ab.slice(o+8,o+8+Math.min(sz,v.byteLength-o-8)));break}o+=8+sz+(sz&1)}
+  if(!data||bits!==16)throw new Error('Audio no válido');if(ch>1){const m=new Int16Array(data.length/ch|0);for(let i=0;i<m.length;i++)m[i]=data[i*ch];data=m}return{sr,pcm:data}}
+const ab64=ab=>{const u=new Uint8Array(ab);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+/* el audio de referencia se pasa aquí a WAV de 16 kHz y un canal (lo que pide NeuTTS), con 30 s como mucho */
+async function vzPrep(f){const AC=window.AudioContext||window.webkitAudioContext,ac=new AC();let buf;try{buf=await ac.decodeAudioData(await f.arrayBuffer())}catch(e){throw Object.assign(new Error('No se puede leer ese audio. Prueba con un .mp3, .m4a o .wav.'),{shown:1})}finally{try{ac.close()}catch(e){}}
+  const len=Math.min(buf.duration,30),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(len*16000)),16000),src=oc.createBufferSource();src.buffer=buf;src.connect(oc.destination);src.start(0);
+  const r=await oc.startRendering();return{wav:wavEnc(r.getChannelData(0),16000),dur:buf.duration}}
+async function mp3Enc(ab){await loadScript(LIB.lame);const{sr,pcm}=wavDec(ab),enc=new lamejs.Mp3Encoder(1,sr,sr>=32000?128:96),out=[];
+  for(let i=0;i<pcm.length;i+=1152){const d=enc.encodeBuffer(pcm.subarray(i,i+1152));if(d.length)out.push(new Uint8Array(d))}const e=enc.flush();if(e.length)out.push(new Uint8Array(e));return new Blob(out,{type:'audio/mpeg'})}
+$('#vAud').onchange=async()=>{const f=$('#vAud').files[0];VZ.ref=null;$('#vRef').classList.toggle('hide',!f);if(!f)return;$('#vRef').src=URL.createObjectURL(f);$('#vSt').textContent='';
+  try{VZ.ref=await vzPrep(f);$('#vSt').textContent=VZ.ref.dur<3?'El audio es muy corto: hacen falta al menos 3 segundos hablando.':VZ.ref.dur>15?'Se usarán los primeros 15 segundos en los que hablas.':''}catch(e){$('#vSt').textContent=e.shown?e.message:'No se puede leer ese audio.'}};
+$('#vStop').onclick=()=>{if(VZ.ctl)VZ.ctl.abort()};
+$('#vGo').onclick=async()=>{const st=t=>$('#vSt').textContent=t,text=$('#vTxt').value.trim();
+  if(!$('#vAud').files[0])return st('Adjunta un audio con tu voz.');if(!VZ.ref)return st('Ese audio no se puede leer.');if(!text)return st('Escribe el texto.');
+  if(inClaude())return st('Desde claude.ai no se puede usar tu PC. Abre drac311.github.io/scrito.');
+  if(aiIsLocal()||!aiBase())return st('Hace falta tu PC: abre «Iniciar IA para Scrito.bat» y pon la URL y la clave en Foto › Conexión con tu IA.');
+  const body={audio:ab64(VZ.ref.wav),text},tok=$('#vTok').value.trim();if(tok)body.hf_token=tok;
+  VZ.ctl=new AbortController();$('#vGo').disabled=true;$('#vStop').classList.remove('hide');st('Conectando con tu PC…');
+  try{const res=await fetch(aiBase()+'/scrito/voz',{method:'POST',headers:aiHeaders(),body:JSON.stringify(body),signal:VZ.ctl.signal});
+    if(!res.ok){let m='';try{const j=await res.json();m=j.error&&j.error.message}catch(e){}if(res.status===404)m='Tu PC tiene una versión antigua del servidor: cierra el .bat y vuelve a abrir «Iniciar IA para Scrito.bat».';throw Object.assign(new Error(m||aiErr(null,res)),{shown:1})}
+    const rd=res.body.getReader(),dec=new TextDecoder();let buf='',fin=null;
+    for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l)continue;let m;try{m=JSON.parse(l)}catch(e){continue}
+      if(m.voz_estado)st(m.voz_estado);else if(m.error||m.audio)fin=m}}
+    if(!fin){try{fin=JSON.parse(buf)}catch(e){}}
+    if(!fin)throw Object.assign(new Error('Tu PC no ha devuelto el audio. Vuelve a probar.'),{shown:1});
+    if(fin.error){if(fin.error.code==='hf_token'){$('#vTokBox').classList.remove('hide');$('#vTok').focus();throw Object.assign(new Error('NeuTTS necesita tu token de Hugging Face (solo la primera vez).'),{shown:1})}throw Object.assign(new Error(fin.error.message),{shown:1})}
+    st('Pasando a .mp3…');const mp3=await mp3Enc(b64ab(fin.audio));if(VZ.url)URL.revokeObjectURL(VZ.url);VZ.url=URL.createObjectURL(mp3);
+    $('#vOut').src=VZ.url;$('#vDl').href=VZ.url;$('#vOutBox').classList.remove('hide');$('#vTokBox').classList.add('hide');$('#vTok').value='';st('Listo.')}
+  catch(e){st(e.name==='AbortError'?'Parado.':e.shown?e.message:aiErr(e))}
+  finally{VZ.ctl=null;$('#vGo').disabled=false;$('#vStop').classList.add('hide')}};
+const VIEWS=['foto','letra','guia','tutorial','voz','guardados'];let curView='foto';
 /* tutorial: vídeo vertical en el móvil y apaisado en el ordenador */
 let TUT='letra';
 function tutPick(){const v=document.getElementById('tutVid'),pc=!matchMedia('(max-width: 760px), (pointer: coarse) and (orientation: portrait)').matches,f=(TUT==='letra'?'tutorial-letra':'tutorial')+(pc?'-pc':'');

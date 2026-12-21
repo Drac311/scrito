@@ -29,6 +29,8 @@ Por defecto todo se escribe en azul. Las etiquetas se pueden combinar, por ejemp
 
 También en español: `Título`, `Subtítulo`, `Centro`, `Derecha`, `Color_Negro`, `Color_Rojo`, `Subrayar`, `Recuadro`. Siguen funcionando `# título`, `## subtítulo`, `**color**` y `> recuadro`. Un paréntesis normal, como (este), se escribe tal cual.
 
+**Voz**: adjuntas un audio con tu voz (3 a 15 segundos hablando) y un texto, y devuelve un .mp3 con ese texto dicho con tu voz. Usa [NeuTTS Nano Spanish](https://huggingface.co/neuphonic/neutts-nano-spanish) en tu PC, a través del mismo servidor que la IA («Iniciar IA para Scrito.bat»). La primera vez instala Python y NeuTTS solo y pide un token de lectura de Hugging Face (hay que aceptar las condiciones del modelo y de neucodec); el token se guarda solo en el PC. Lo que dices en el audio se transcribe solo con Whisper.
+
 **Foto**: sube una o varias fotos de la hoja ya escrita. Escribe el texto nuevo (o importa un PDF, DOCX o TXT) y se escribe sobre los renglones.
 - Si el texto no cabe en una hoja, sigue en otra foto distinta del banco, sin repetir. Flechas para pasar de hoja; JPG y PNG se descargan hoja a hoja y el PDF lleva todas.
 - **Letras unidas**: en algunas palabras las letras se enlazan con un trazo, como si no se levantara el boli. Se regula en Más ajustes, Variación de las letras.
