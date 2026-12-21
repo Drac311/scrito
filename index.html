@@ -58,6 +58,9 @@ input[type=color]{width:44px;height:40px;border:1px solid var(--line);border-rad
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:11px;overflow:hidden;flex-wrap:wrap}
 .seg button{border:0;background:var(--card);padding:8px 12px;min-height:42px;font-weight:600;font-size:14px}
 .seg button[aria-pressed=true]{background:var(--band);color:#fff}
+.seg button:disabled{opacity:.45}
+.recdot{width:10px;height:10px;border-radius:50%;background:#dc2626;animation:recp 1s infinite alternate}@keyframes recp{to{opacity:.3}}
+.vbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:8px 0}.vbar i{display:block;height:100%;width:0;background:var(--band);transition:width .2s}
 .note{font-size:13px;color:var(--mute)}
 .hide{display:none!important}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111726;color:#fff;padding:11px 16px;border-radius:12px;font-size:15px;z-index:50;max-width:92vw;box-shadow:0 8px 30px #0004;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -435,14 +438,21 @@ b) (Math: 5/6 - 1/6 = 4/6 = 2/3)
 <section data-view="voz">
   <p class="lead">Voz</p>
   <div class="card" style="max-width:640px">
-    <label class="f"><b>Audio con tu voz</b><input type="file" id="vAud" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.webm"></label>
+    <div class="f"><b>Tu voz</b>
+      <div class="row" style="align-items:center"><span id="vRefN" class="note" style="margin:0;flex:1 1 160px">Sin voz</span><button class="btn pri" id="vRec">Grabar</button><label class="btn">Subir audio<input type="file" id="vAud" accept="audio/*,video/*,.m4a,.mp3,.wav,.ogg,.opus,.aac,.webm" hidden></label></div>
+    </div>
+    <div id="vRecBox" class="hide" style="margin:4px 0 14px"><p class="note" style="margin:0 0 6px">Lee la frase entera en voz alta, sin prisa:</p><p id="vRead" style="margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;font-size:17px;line-height:1.5"></p>
+      <div class="row" style="align-items:center"><span class="recdot"></span><span id="vRecT" style="font-variant-numeric:tabular-nums">0 s</span><button class="btn pri" id="vRecStop">Terminar</button></div></div>
     <audio id="vRef" controls class="hide" style="width:100%;margin-bottom:10px"></audio>
+    <label class="f hide" id="vRefTxtL"><b>Lo que dices en el audio</b><textarea id="vRefTxt" rows="2" placeholder="Escríbelo tal cual, para que la voz se aprenda bien"></textarea></label>
     <label class="f"><b>Texto</b><textarea id="vTxt" rows="6" maxlength="3000" placeholder="Lo que quieres que diga tu voz"></textarea></label>
+    <div class="f"><b>Dónde se crea</b><div class="seg" role="group" aria-label="Dónde se crea el audio"><button type="button" data-vm="dev">En este dispositivo</button><button type="button" data-vm="pc">En tu PC</button></div><p class="note" id="vModeNote" style="margin:6px 0 0"></p></div>
     <div id="vTokBox" class="hide">
       <label class="f"><b>Token de Hugging Face</b><input type="password" id="vTok" placeholder="hf_…" autocomplete="off" spellcheck="false"></label>
       <p class="note" style="margin-top:0">Acepta las condiciones de <a href="https://huggingface.co/neuphonic/neutts-nano-spanish" target="_blank" rel="noopener">neutts-nano-spanish</a> y <a href="https://huggingface.co/neuphonic/neucodec" target="_blank" rel="noopener">neucodec</a> y crea un <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">token de lectura</a>. Se guarda solo en tu PC.</p>
     </div>
     <div class="row"><button class="btn pri" id="vGo">Crear audio</button><button class="btn hide" id="vStop">Parar</button><span class="note" id="vSt" aria-live="polite"></span></div>
+    <div class="vbar hide" id="vBar"><i></i></div>
     <div id="vOutBox" class="hide" style="margin-top:14px">
       <audio id="vOut" controls style="width:100%"></audio>
       <div class="row" style="margin-top:8px"><a class="btn pri" id="vDl" download="voz-scrito.mp3" style="text-decoration:none">Descargar .mp3</a></div>
@@ -1719,8 +1729,91 @@ Una oración simple tiene (Underline: sujeto) y (Underline: predicado).
 $('#gTry').onclick=async()=>{await commitDoc();newDoc(DEMO_TXT);go('foto');toast('Ejemplo abierto en un texto nuevo')};
 
 /* ================= navegación ================= */
-/* ================= Voz: audios con tu voz (NeuTTS Nano Spanish en el PC, a través de la puerta) ================= */
-const VZ={ref:null,ctl:null,url:null};
+/* ---------- voz en este dispositivo: NeuTTS Nano Spanish (llama.cpp en el navegador con wllama) + NeuCodec (ONNX Runtime Web) + eSpeak NG ---------- */
+const VL={
+  ortU:'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/ort.webgpu.min.mjs',
+  wlU:'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/',
+  esU:'https://cdn.jsdelivr.net/npm/espeak-ng@1.0.2/dist/',
+  gguf:{repo:'mradermacher/neutts-nano-spanish-GGUF',file:'neutts-nano-spanish.Q8_0.gguf',mb:253},
+  decU:'https://huggingface.co/danyalmalik/NeuTTS-Air-ONNX-WebGPU/resolve/main/onnx/codec_decoder.onnx',decMb:135,
+  /* codificador de NeuralCodecs/neucodec-encoder-ONNX con las multiplicaciones en int8 y las convoluciones en fp16 (550 MB en vez de 1,8 GB), en 6 partes */
+  encU:'https://drac311.github.io/ai-chat-god/modelos/neucodec-enc/',encParts:[95000000,95000000,95000000,95000000,95000000,75136506],encMb:550,
+  cache:'voz-local',sp0:128262,ort:null,wl:null,wlLib:null,dec:null,esFn:null,esMod:null,mel:null,win:null};
+VL.sayMb=()=>VL.gguf.mb+VL.decMb+20;
+async function vlGet(url,prog,signal){let c=null;try{c=await caches.open(VL.cache)}catch(e){}
+  if(c){const h=await c.match(url);if(h){prog&&prog(1);return new Uint8Array(await h.arrayBuffer())}}
+  const r=await fetch(url,{signal});if(!r.ok)throw Object.assign(new Error('No se pudo descargar el modelo de voz (error '+r.status+').'),{shown:1});
+  const total=+r.headers.get('content-length')||0;if(c){c.put(url,r.clone()).catch(()=>{})}
+  if(!total||!r.body)return new Uint8Array(await r.arrayBuffer());
+  const out=new Uint8Array(total),rd=r.body.getReader();let got=0;for(;;){const{value,done}=await rd.read();if(done)break;if(got+value.length>total)throw new Error('Descarga incompleta');out.set(value,got);got+=value.length;prog&&prog(got/total)}
+  return got===total?out:out.slice(0,got)}
+async function vlGetParts(base,sizes,prog,signal){const total=sizes.reduce((a,b)=>a+b,0),out=new Uint8Array(total);let off=0;
+  for(let i=0;i<sizes.length;i++){const p=await vlGet(base+'part'+i,f=>prog((off+sizes[i]*f)/total),signal);if(p.length!==sizes[i])throw Object.assign(new Error('El modelo de voz se ha descargado mal. Vuelve a probar.'),{shown:1});out.set(p,off);off+=p.length}
+  return out}
+async function vlCached(){try{const c=await caches.open(VL.cache);return!!(await c.match(VL.decU))}catch(e){return false}}
+async function vlOrt(){if(!VL.ort){VL.ort=await import(VL.ortU);if((await vlEp())[0]==='wasm')VL.ort.env.wasm.proxy=true}return VL.ort} // sin WebGPU, en un hilo aparte para no congelar la página
+async function vlEp(){try{if(navigator.gpu&&await navigator.gpu.requestAdapter())return['webgpu','wasm']}catch(e){}return['wasm']}
+/* eSpeak NG (español) para pasar el texto a fonemas, como hace NeuTTS */
+async function vlEspeak(text){
+  if(!VL.esFn){VL.esFn=(await import(VL.esU+'espeak-ng.js')).default;VL.esMod=await WebAssembly.compileStreaming(fetch(VL.esU+'espeak-ng.wasm'))}
+  const m=await VL.esFn({arguments:['--phonout','o','-q','--ipa','-v','es',text],print:()=>{},printErr:()=>{},
+    instantiateWasm:(imp,ok)=>{WebAssembly.instantiate(VL.esMod,imp).then(i=>ok(i,VL.esMod));return{}}});
+  let o='';try{o=m.FS.readFile('o',{encoding:'utf8'})}catch(e){}return o.replace(/\s+/g,' ').trim()}
+const VL_MARKS=/[;:,.!?¡¿—…"«»“”(){}\[\]]+/g;
+async function vlPhon(text){text=String(text).normalize('NFKC').replace(/[‘’]/g,"'").replace(/[“”]/g,'"');const parts=[];let cur=0;
+  for(const m of text.matchAll(VL_MARKS)){const ch=text.slice(cur,m.index);if(ch.trim())parts.push(await vlEspeak(ch.trim()));parts.push({mark:m[0]});cur=m.index+m[0].length}
+  const rest=text.slice(cur);if(rest.trim())parts.push(await vlEspeak(rest.trim()));
+  let out='';for(let i=0;i<parts.length;i++){const p=parts[i];if(typeof p==='string'){if(!p)continue;if(out&&!/\s$/.test(out)&&!(i>0&&typeof parts[i-1]==='object'&&/[¡¿(«“"\[{]$/.test(parts[i-1].mark)))out+=' ';out+=p}else{out=out.replace(/\s+$/,'');const k=p.mark;if(/^[¡¿(«“\[{]/.test(k)&&out)out+=' ';out+=k}}
+  return out.replace(/\s+/g,' ').trim()}
+/* características de w2v-BERT (SeamlessM4TFeatureExtractor): banco de filtros mel al estilo Kaldi, normalizado */
+function vlMel(){if(VL.mel)return VL.mel;const nb=257,nm=80,mel=f=>1127*Math.log(1+f/700),lo=mel(20),hi=mel(8000),cf=[];for(let i=0;i<nm+2;i++)cf.push(lo+(hi-lo)*i/(nm+1));
+  const ff=[];for(let k=0;k<nb;k++)ff.push(mel(16000/((nb-1)*2)*k));const M=new Float64Array(nb*nm);
+  for(let k=0;k<nb;k++)for(let j=0;j<nm;j++){const d=-(cf[j]-ff[k])/(cf[j+1]-cf[j]),u=(cf[j+2]-ff[k])/(cf[j+2]-cf[j+1]);M[k*nm+j]=Math.max(0,Math.min(d,u))}
+  const w=new Float64Array(400);for(let n=0;n<400;n++)w[n]=Math.pow(.5-.5*Math.cos(2*Math.PI*n/399),.85);VL.mel=M;VL.win=w;return M}
+function vlFft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let j=0;j<len/2;j++){const ur=re[i+j],ui=im[i+j],k=i+j+len/2,vr=re[k]*cr-im[k]*ci,vi=re[k]*ci+im[k]*cr;re[i+j]=ur+vr;im[i+j]=ui+vi;re[k]=ur-vr;im[k]=ui-vi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+function vlFeatures(y){const M=vlMel(),w=VL.win,nf=1+Math.floor((y.length-400)/160),F=[];const re=new Float64Array(512),im=new Float64Array(512);
+  for(let f=0;f<nf;f++){re.fill(0);im.fill(0);let s=0;for(let n=0;n<400;n++){re[n]=y[f*160+n]*32768;s+=re[n]}s/=400;for(let n=0;n<400;n++)re[n]-=s;
+    for(let n=399;n>=1;n--)re[n]-=.97*re[n-1];re[0]*=.03;for(let n=0;n<400;n++)re[n]*=w[n];vlFft(re,im);
+    const p=new Float64Array(257);for(let k=0;k<257;k++)p[k]=re[k]*re[k]+im[k]*im[k];const row=new Float64Array(80);
+    for(let j=0;j<80;j++){let a=0;for(let k=0;k<257;k++)a+=M[k*80+j]*p[k];row[j]=Math.log(Math.max(1.192092955078125e-07,a))}F.push(row)}
+  for(let j=0;j<80;j++){let m=0;for(const r of F)m+=r[j];m/=F.length;let v=0;for(const r of F)v+=(r[j]-m)**2;v/=Math.max(1,F.length-1);const sd=Math.sqrt(v+1e-7);for(const r of F)r[j]=(r[j]-m)/sd}
+  if(F.length%2)F.push(new Float64Array(80).fill(1));const T=F.length/2,out=new Float32Array(T*160);for(let t=0;t<T;t++){out.set(F[2*t],t*160);out.set(F[2*t+1],t*160+80)}return{data:out,T}}
+/* tu voz (16 kHz) → códigos NeuCodec; el codificador pesa 1,8 GB y solo se usa una vez por voz */
+async function vlEncode(wav16,prog,signal){const ort=await vlOrt();let y=Float32Array.from(wav16.subarray(0,Math.min(wav16.length,16000*12)));const pad=320-(y.length%320),yy=new Float32Array(y.length+pad);yy.set(y);y=yy;
+  const bytes=await vlGetParts(VL.encU,VL.encParts,f=>prog(f<1?`Descargando lo que aprende tu voz: ${Math.round(VL.encMb*f)} de ${VL.encMb} MB. Solo una vez.`:'Aprendiendo tu voz…',f<1?f:null),signal);
+  prog('Aprendiendo tu voz…',null);let s=null;
+  try{s=await ort.InferenceSession.create(bytes,{executionProviders:await vlEp(),graphOptimizationLevel:'all'})}catch(e){s=await ort.InferenceSession.create(bytes,{executionProviders:['wasm']})}
+  try{const ft=vlFeatures(y),r=await s.run({audio:new ort.Tensor('float32',y,[1,1,y.length]),input_features:new ort.Tensor('float32',ft.data,[1,ft.T,160])});
+    return Array.from(r.fsq_codes.data,Number)}finally{try{await s.release()}catch(e){}}}
+async function vlLoad(prog,signal){
+  if(!VL.wl){if(!VL.wlLib){VL.wlLib=await import(VL.wlU+'esm/index.js');VL.wlCdn=(await import(VL.wlU+'esm/wasm-from-cdn.js')).default}
+    const w=new VL.wlLib.Wllama(VL.wlCdn,{logger:VL.wlLib.LoggerWithoutDebug,suppressNativeLog:true,parallelDownloads:2});
+    await w.loadModelFromUrl(VL.gguf.url||`https://huggingface.co/${VL.gguf.repo}/resolve/main/${VL.gguf.file}`,{n_ctx:2048,n_batch:512,signal,progressCallback:({loaded,total})=>prog(loaded<total?`Descargando la voz: ${Math.round(loaded/1e6)} de ${Math.round(total/1e6)} MB. Solo la primera vez.`:'Cargando la voz…',loaded<total?loaded/total*.7:null)});VL.wl=w}
+  if(!VL.dec){const ort=await vlOrt(),b=await vlGet(VL.decU,f=>prog(f<1?`Descargando la voz: ${Math.round(VL.decMb*f)} de ${VL.decMb} MB. Solo la primera vez.`:'Cargando la voz…',f<1?.7+.3*f:null),signal);
+    try{VL.dec=await ort.InferenceSession.create(b,{executionProviders:await vlEp()})}catch(e){VL.dec=await ort.InferenceSession.create(b,{executionProviders:['wasm']})}}}
+function vlChunks(text,maxc=170){text=text.replace(/\s+/g,' ').trim();const out=[];let cur='';
+  for(let s of text.split(/(?<=[.!?…;:])\s+/)){while(s.length>maxc){let cut=Math.max(s.lastIndexOf(', ',maxc),s.lastIndexOf(' ',maxc));if(cut<maxc/3)cut=maxc;if(cur){out.push(cur);cur=''}out.push(s.slice(0,cut+1).trim());s=s.slice(cut+1).trim()}
+    if(cur&&cur.length+1+s.length>maxc){out.push(cur);cur=s}else cur=(cur+' '+s).trim()}
+  if(cur)out.push(cur);return out.filter(c=>/[\p{L}\p{N}]/u.test(c))}
+/* crea el audio (24 kHz) del texto con tu voz: ref={codes,text} */
+async function vlSpeak(text,ref,prog,signal){await vlLoad(prog,signal);const ort=VL.ort,refPh=await vlPhon(ref.text),codes=ref.codes.slice(0,600).map(c=>`<|speech_${c}|>`).join('');
+  const parts=vlChunks(text),outs=[];
+  for(let i=0;i<parts.length;i++){if(signal&&signal.aborted)throw Object.assign(new Error('Parado'),{name:'AbortError'});
+    prog(parts.length>1?`Creando el audio (${i+1} de ${parts.length})…`:'Creando el audio…',parts.length>1?i/parts.length:null);
+    const ph=await vlPhon(parts[i]),prompt=`user: Convert the text to speech:<|TEXT_PROMPT_START|>${refPh} ${ph}<|TEXT_PROMPT_END|>\nassistant:<|SPEECH_GENERATION_START|>${codes}`;
+    // los tokens de voz no se ven como texto: se leen sus números (logprobs) y se paran en <|SPEECH_GENERATION_END|> (el fin del modelo)
+    const r=await VL.wl.createCompletion({prompt,max_tokens:Math.min(1400,Math.max(150,ph.length*7)),temperature:1,top_k:50,logprobs:1,abortSignal:signal});
+    const lp=(r.choices&&r.choices[0]&&r.choices[0].logprobs&&r.choices[0].logprobs.content)||[],ids=[];
+    for(const t of lp){const c=t.id-VL.sp0;if(c<0||c>=65536)break;ids.push(c)}
+    if(ids.length<5)continue;const d=await VL.dec.run({codes:new ort.Tensor('int32',Int32Array.from(ids),[1,1,ids.length])});
+    outs.push(Float32Array.from(d.audio.data));try{d.audio.dispose&&d.audio.dispose()}catch(e){}}
+  if(!outs.length)throw Object.assign(new Error('No ha salido audio. Prueba con otro texto.'),{shown:1});
+  const gap=Math.round(24000*.28),n=outs.reduce((a,o)=>a+o.length,0)+gap*(outs.length-1),y=new Float32Array(n);let o=0;
+  outs.forEach((a,i)=>{y.set(a,o);o+=a.length+(i<outs.length-1?gap:0)});let pk=0;for(const v of y)pk=Math.max(pk,Math.abs(v));if(pk>.99)for(let i=0;i<n;i++)y[i]*=.99/pk;return y}
+async function vlFree(){try{if(VL.wl)await VL.wl.exit()}catch(e){}VL.wl=null;try{if(VL.dec)await VL.dec.release()}catch(e){}VL.dec=null;try{await caches.delete(VL.cache)}catch(e){}}
+
+/* ================= Voz: audios con tu voz ================= */
 function wavEnc(f,sr){const n=f.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
   w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
   for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,f[i]))*32767,true);return b}
@@ -1728,33 +1821,56 @@ function wavDec(ab){const v=new DataView(ab);let o=12,sr=24000,ch=1,bits=16,data
     if(id==='fmt '){ch=v.getUint16(o+10,true);sr=v.getUint32(o+12,true);bits=v.getUint16(o+22,true)}else if(id==='data'){data=new Int16Array(ab.slice(o+8,o+8+Math.min(sz,v.byteLength-o-8)));break}o+=8+sz+(sz&1)}
   if(!data||bits!==16)throw new Error('Audio no válido');if(ch>1){const m=new Int16Array(data.length/ch|0);for(let i=0;i<m.length;i++)m[i]=data[i*ch];data=m}return{sr,pcm:data}}
 const ab64=ab=>{const u=new Uint8Array(ab);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
-/* el audio de referencia se pasa aquí a WAV de 16 kHz y un canal (lo que pide NeuTTS), con 30 s como mucho */
-async function vzPrep(f){const AC=window.AudioContext||window.webkitAudioContext,ac=new AC();let buf;try{buf=await ac.decodeAudioData(await f.arrayBuffer())}catch(e){throw Object.assign(new Error('No se puede leer ese audio. Prueba con un .mp3, .m4a o .wav.'),{shown:1})}finally{try{ac.close()}catch(e){}}
-  const len=Math.min(buf.duration,30),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(len*16000)),16000),src=oc.createBufferSource();src.buffer=buf;src.connect(oc.destination);src.start(0);
-  const r=await oc.startRendering();return{wav:wavEnc(r.getChannelData(0),16000),dur:buf.duration}}
 async function mp3Enc(ab){await loadScript(LIB.lame);const{sr,pcm}=wavDec(ab),enc=new lamejs.Mp3Encoder(1,sr,sr>=32000?128:96),out=[];
   for(let i=0;i<pcm.length;i+=1152){const d=enc.encodeBuffer(pcm.subarray(i,i+1152));if(d.length)out.push(new Uint8Array(d))}const e=enc.flush();if(e.length)out.push(new Uint8Array(e));return new Blob(out,{type:'audio/mpeg'})}
-$('#vAud').onchange=async()=>{const f=$('#vAud').files[0];VZ.ref=null;$('#vRef').classList.toggle('hide',!f);if(!f)return;$('#vRef').src=URL.createObjectURL(f);$('#vSt').textContent='';
-  try{VZ.ref=await vzPrep(f);$('#vSt').textContent=VZ.ref.dur<3?'El audio es muy corto: hacen falta al menos 3 segundos hablando.':VZ.ref.dur>15?'Se usarán los primeros 15 segundos en los que hablas.':''}catch(e){$('#vSt').textContent=e.shown?e.message:'No se puede leer ese audio.'}};
+/* el audio se pasa a 16 kHz y un canal, sin el silencio del principio y del final, 15 s como mucho */
+async function audio16(blob){const AC=window.AudioContext||window.webkitAudioContext,ac=new AC();let buf;try{buf=await ac.decodeAudioData(await blob.arrayBuffer())}catch(e){throw Object.assign(new Error('No se puede leer ese audio. Prueba con un .mp3, .m4a o .wav.'),{shown:1})}finally{try{ac.close()}catch(e){}}
+  const len=Math.min(buf.duration,40),oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(len*16000)),16000),src=oc.createBufferSource();src.buffer=buf;src.connect(oc.destination);src.start(0);
+  let y=(await oc.startRendering()).getChannelData(0);const fr=320,n=Math.floor(y.length/fr),e=new Float32Array(n);let mx=0;for(let i=0;i<n;i++){let a=0;for(let k=0;k<fr;k++)a+=y[i*fr+k]**2;e[i]=Math.sqrt(a/fr);mx=Math.max(mx,e[i])}
+  const th=Math.max(mx*.05,1e-3);let a=0,b=n-1;while(a<n&&e[a]<th)a++;while(b>a&&e[b]<th)b--;y=y.slice(Math.max(0,a*fr-2400),Math.min(y.length,(b+1)*fr+3200)).slice(0,16000*15);
+  let pk=0;for(const v of y)pk=Math.max(pk,Math.abs(v));if(pk>0&&pk<.5)y=y.map(v=>v*(.5/pk));return y}
+const VZ={ctl:null,url:null,rec:null,refUrl:null};
+const VOZ_FRASE='Hola, esta es mi voz. La grabo para que la aplicación aprenda cómo hablo.';
+const vzRef=()=>LS.get('scrito_voz',null);
+function vzSave(r){try{localStorage.setItem('scrito_voz',JSON.stringify(r));return true}catch(e){$('#vSt').textContent='No cabe en este navegador. Prueba con un audio más corto.';return false}}
+function vzSync(){const r=vzRef();$('#vRefN').textContent=r?`${r.name} · ${Math.round(r.dur)} s`:'Sin voz: graba unos segundos';$('#vRec').textContent=r?'Volver a grabar':'Grabar';
+  $('#vRefTxtL').classList.toggle('hide',!r||r.name==='Grabación');if(r&&r.name!=='Grabación')$('#vRefTxt').value=r.text||'';
+  if(VZ.refUrl){URL.revokeObjectURL(VZ.refUrl);VZ.refUrl=null}$('#vRef').classList.toggle('hide',!r);if(r){VZ.refUrl=URL.createObjectURL(new Blob([b64ab(r.wav)],{type:'audio/wav'}));$('#vRef').src=VZ.refUrl}
+  const m=vzMode();document.querySelectorAll('[data-vm]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.vm===m);if(b.dataset.vm==='pc')b.disabled=inClaude()||!aiBase()||aiIsLocal()});
+  $('#vModeNote').textContent=m==='pc'?'Usa NeuTTS en tu PC (con el .bat abierto). Va más rápido y no gasta memoria aquí.':`Funciona aquí mismo, sin PC. La primera vez descarga ${VL.sayMb()} MB, y al aprender una voz nueva otros ${VL.encMb} MB que se usan solo ese momento. Necesita menos de 2 GB de memoria.`}
+const vzMode=()=>LS.get('scrito_voz_modo','dev')==='pc'&&!inClaude()&&aiBase()&&!aiIsLocal()?'pc':'dev';
+document.querySelectorAll('[data-vm]').forEach(b=>b.onclick=()=>{LS.set('scrito_voz_modo',b.dataset.vm);vzSync()});
+async function vzSetRef(blob,name,text){const y=await audio16(blob),dur=y.length/16000;if(dur<3){$('#vSt').textContent='Se oye muy poco: hacen falta al menos 3 segundos hablando.';return}
+  if(vzSave({wav:ab64(wavEnc(y,16000)),dur,name,text:text||''})){vzSync();$('#vSt').textContent=text?'Voz guardada.':'Voz guardada. Escribe lo que dices en el audio.'}}
+$('#vAud').onchange=async()=>{const f=$('#vAud').files[0];$('#vAud').value='';if(!f)return;$('#vSt').textContent='Leyendo el audio…';try{await vzSetRef(f,f.name,'')}catch(e){$('#vSt').textContent=e.shown?e.message:'No se puede leer ese audio.'}};
+$('#vRefTxt').onchange=()=>{const r=vzRef();if(r){r.text=$('#vRefTxt').value.trim();delete r.codes;vzSave(r)}};
+$('#vRec').onclick=async()=>{if(VZ.rec)return;let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}})}catch(e){$('#vSt').textContent='Deja usar el micrófono para grabar tu voz (en el candado de la barra de direcciones).';return}
+  const mr=new MediaRecorder(st),ch=[];mr.ondataavailable=e=>e.data.size&&ch.push(e.data);VZ.rec={mr,st,t0:Date.now(),tm:setInterval(()=>{const s=Math.floor((Date.now()-VZ.rec.t0)/1000);$('#vRecT').textContent=s+' s';if(s>=20)$('#vRecStop').click()},250)};
+  mr.onstop=async()=>{clearInterval(VZ.rec.tm);st.getTracks().forEach(t=>t.stop());VZ.rec=null;$('#vRecBox').classList.add('hide');$('#vSt').textContent='Guardando tu voz…';try{await vzSetRef(new Blob(ch,{type:mr.mimeType}),'Grabación',VOZ_FRASE)}catch(e){$('#vSt').textContent=e.shown?e.message:'No se pudo guardar la grabación.'}};
+  $('#vRead').textContent=VOZ_FRASE;$('#vRecT').textContent='0 s';$('#vRecBox').classList.remove('hide');$('#vSt').textContent='';mr.start()};
+$('#vRecStop').onclick=()=>{if(VZ.rec&&VZ.rec.mr.state!=='inactive')VZ.rec.mr.stop()};
 $('#vStop').onclick=()=>{if(VZ.ctl)VZ.ctl.abort()};
-$('#vGo').onclick=async()=>{const st=t=>$('#vSt').textContent=t,text=$('#vTxt').value.trim();
-  if(!$('#vAud').files[0])return st('Adjunta un audio con tu voz.');if(!VZ.ref)return st('Ese audio no se puede leer.');if(!text)return st('Escribe el texto.');
-  if(inClaude())return st('Desde claude.ai no se puede usar tu PC. Abre drac311.github.io/scrito.');
-  if(aiIsLocal()||!aiBase())return st('Hace falta tu PC: abre «Iniciar IA para Scrito.bat» y pon la URL y la clave en Foto › Conexión con tu IA.');
-  const body={audio:ab64(VZ.ref.wav),text},tok=$('#vTok').value.trim();if(tok)body.hf_token=tok;
-  VZ.ctl=new AbortController();$('#vGo').disabled=true;$('#vStop').classList.remove('hide');st('Conectando con tu PC…');
-  try{const res=await fetch(aiBase()+'/scrito/voz',{method:'POST',headers:aiHeaders(),body:JSON.stringify(body),signal:VZ.ctl.signal});
-    if(!res.ok){let m='';try{const j=await res.json();m=j.error&&j.error.message}catch(e){}if(res.status===404)m='Tu PC tiene una versión antigua del servidor: cierra el .bat y vuelve a abrir «Iniciar IA para Scrito.bat».';throw Object.assign(new Error(m||aiErr(null,res)),{shown:1})}
-    const rd=res.body.getReader(),dec=new TextDecoder();let buf='',fin=null;
-    for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l)continue;let m;try{m=JSON.parse(l)}catch(e){continue}
-      if(m.voz_estado)st(m.voz_estado);else if(m.error||m.audio)fin=m}}
-    if(!fin){try{fin=JSON.parse(buf)}catch(e){}}
-    if(!fin)throw Object.assign(new Error('Tu PC no ha devuelto el audio. Vuelve a probar.'),{shown:1});
-    if(fin.error){if(fin.error.code==='hf_token'){$('#vTokBox').classList.remove('hide');$('#vTok').focus();throw Object.assign(new Error('NeuTTS necesita tu token de Hugging Face (solo la primera vez).'),{shown:1})}throw Object.assign(new Error(fin.error.message),{shown:1})}
-    st('Pasando a .mp3…');const mp3=await mp3Enc(b64ab(fin.audio));if(VZ.url)URL.revokeObjectURL(VZ.url);VZ.url=URL.createObjectURL(mp3);
-    $('#vOut').src=VZ.url;$('#vDl').href=VZ.url;$('#vOutBox').classList.remove('hide');$('#vTokBox').classList.add('hide');$('#vTok').value='';st('Listo.')}
-  catch(e){st(e.name==='AbortError'?'Parado.':e.shown?e.message:aiErr(e))}
+async function vzPc(ref,text,st,signal){const body={audio:ref.wav,text},tok=$('#vTok').value.trim();if(tok)body.hf_token=tok;st('Conectando con tu PC…');
+  const res=await fetch(aiBase()+'/scrito/voz',{method:'POST',headers:aiHeaders(),body:JSON.stringify(body),signal});
+  if(!res.ok){let m='';try{const j=await res.json();m=j.error&&j.error.message}catch(e){}if(res.status===404)m='Tu PC tiene una versión antigua del servidor: cierra el .bat y vuelve a abrir «Iniciar IA para Scrito.bat».';throw Object.assign(new Error(m||aiErr(null,res)),{shown:1})}
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',fin=null;
+  for(;;){const{value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l)continue;let m;try{m=JSON.parse(l)}catch(e){continue}if(m.voz_estado)st(m.voz_estado);else if(m.error||m.audio)fin=m}}
+  if(!fin){try{fin=JSON.parse(buf)}catch(e){}}
+  if(!fin)throw Object.assign(new Error('Tu PC no ha devuelto el audio. Vuelve a probar.'),{shown:1});
+  if(fin.error){if(fin.error.code==='hf_token'){$('#vTokBox').classList.remove('hide');$('#vTok').focus();throw Object.assign(new Error('NeuTTS necesita tu token de Hugging Face (solo la primera vez).'),{shown:1})}throw Object.assign(new Error(fin.error.message),{shown:1})}
+  $('#vTokBox').classList.add('hide');$('#vTok').value='';return b64ab(fin.audio)}
+async function vzDev(ref,text,st,signal){if(!ref.text)throw Object.assign(new Error('Escribe lo que dices en el audio de tu voz (o graba la voz aquí).'),{shown:1});
+  if(!ref.codes){const y=new Int16Array(b64ab(ref.wav).slice(44)),f=new Float32Array(y.length);for(let i=0;i<y.length;i++)f[i]=y[i]/32768;ref.codes=await vlEncode(f,st,signal);vzSave(ref)}
+  return wavEnc(await vlSpeak(text,ref,st,signal),24000)}
+$('#vGo').onclick=async()=>{const bar=$('#vBar'),st=(t,f)=>{$('#vSt').textContent=t;bar.classList.toggle('hide',f==null);if(f!=null)bar.firstElementChild.style.width=Math.round(f*100)+'%'},text=$('#vTxt').value.trim(),ref=vzRef();if(VZ.ctl)return;
+  if(!ref)return st('Graba primero tu voz.');if(!text)return st('Escribe el texto.');
+  VZ.ctl=new AbortController();$('#vGo').disabled=true;$('#vStop').classList.remove('hide');const mode=vzMode();
+  try{const wav=mode==='pc'?await vzPc(ref,text,st,VZ.ctl.signal):await vzDev(ref,text,st,VZ.ctl.signal);
+    st('Pasando a .mp3…',null);const mp3=await mp3Enc(wav);if(VZ.url)URL.revokeObjectURL(VZ.url);VZ.url=URL.createObjectURL(mp3);
+    $('#vOut').src=VZ.url;$('#vDl').href=VZ.url;$('#vOutBox').classList.remove('hide');st('Listo.',null)}
+  catch(e){const m=String(e&&e.message||e);st(e.name==='AbortError'||/abort/i.test(m)?'Parado.':e.shown?e.message:mode==='pc'?aiErr(e):/memory|OOM|allocate|RangeError/i.test(m)?'No hay memoria suficiente en este dispositivo para la voz. Prueba «En tu PC».':/fetch|network|Failed/i.test(m)?'No se pudo descargar el modelo de voz. Comprueba tu conexión.':'La voz ha fallado: '+m,null)}
   finally{VZ.ctl=null;$('#vGo').disabled=false;$('#vStop').classList.add('hide')}};
+vzSync();
 const VIEWS=['foto','letra','guia','tutorial','voz','guardados'];let curView='foto';
 /* tutorial: vídeo vertical en el móvil y apaisado en el ordenador */
 let TUT='letra';
